@@ -30,3 +30,27 @@
 > Errors raised by jinja_partials.
 
 - [PartialsException](https://mkennedy.codes/docs/jinja-partials/reference/PartialsException.html): Raised when jinja_partials is misconfigured or a required web framework is not installed
+
+### User Guide
+
+#### Get started
+
+- [Why partials](https://mkennedy.codes/docs/jinja-partials/user-guide/why-partials.html)
+- [Installation](https://mkennedy.codes/docs/jinja-partials/user-guide/installation.html)
+- [Quickstart](https://mkennedy.codes/docs/jinja-partials/user-guide/quickstart.html)
+
+#### Using jinja_partials
+
+- [Frameworks](https://mkennedy.codes/docs/jinja-partials/user-guide/frameworks.html)
+- [Troubleshooting](https://mkennedy.codes/docs/jinja-partials/user-guide/troubleshooting.html)
+- [Testing partials](https://mkennedy.codes/docs/jinja-partials/user-guide/testing.html)
+
+#### Under the hood
+
+- [How it works](https://mkennedy.codes/docs/jinja-partials/user-guide/how-it-works.html)
+- [FAQ](https://mkennedy.codes/docs/jinja-partials/user-guide/faq.html)
+
+### Agent Skill and Full Context
+
+- [Agent Skill (SKILL.md)](https://mkennedy.codes/docs/jinja-partials/skill.md): how to use the package, in one page for AI agents
+- [Full Documentation (llms-full.txt)](https://mkennedy.codes/docs/jinja-partials/llms-full.txt): the API reference and guide in one file
