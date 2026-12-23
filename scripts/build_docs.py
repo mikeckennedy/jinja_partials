@@ -40,13 +40,15 @@ USER_GUIDE_MARKER = 'This is the User Guide documentation for the package.'
 def append_user_guide(site: Path) -> int:
     """Add the user guide, the skill and llms-full.txt to llms.txt; return the number of guide pages.
 
-    Great Docs (0.18.0) lists only the API reference there. The pages, their order and their titles come
-    from the sidebar it generated. Finding none is an error: the sidebar's format has changed.
+    Great Docs 0.18.0 lists only the API reference there; the release after it should list the guide too.
+    The pages, their order and their titles come from the sidebar it generated. Finding none is an error:
+    the sidebar's format has changed.
     """
     llms = site / 'llms.txt'
     text = llms.read_text(encoding='utf-8')
     if '### User Guide' in text:
-        raise SystemExit('Great Docs now writes the user guide into llms.txt itself: remove append_user_guide()')
+        print('llms.txt: Great Docs lists the user guide itself now, so append_user_guide() can go')
+        return 0
     config = (REPO_ROOT / 'docs-source' / 'great-docs.yml').read_text(encoding='utf-8')
     site_url = re.search(r'(?m)^site_url:\s*["\']?([^"\'\s]+)', config)
     if site_url is None:
