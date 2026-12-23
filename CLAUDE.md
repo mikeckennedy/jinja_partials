@@ -17,8 +17,8 @@ venv/bin/pytest                                # run the test suite (all tests l
 venv/bin/pytest tests/test_rendering.py::test_render_with_data   # run a single test by node id
 ruff check . && ruff format .                  # lint + format (ruff.toml: 120 cols, single quotes, rules E/F/I)
 uv build                                       # build sdist/wheel via hatchling (`python -m build` fails: build pkg not installed)
-uv pip install -r requirements-development.txt # install dev deps (pytest, all four frameworks, great-docs)
-venv/bin/python scripts/build_docs.py          # build the docs site into docs/ (the default VS Code build task)
+uv pip install -r requirements-development.txt # install dev deps (pytest, all four frameworks)
+GH_TOKEN=$(gh auth token) venv/bin/python scripts/build_docs.py  # build the docs site into docs/ (the default VS Code build task)
 venv/bin/python scripts/serve_docs.py          # preview committed docs/ at http://127.0.0.1:8099/docs/jinja-partials/
 ```
 
@@ -74,14 +74,13 @@ Lifecycle invariants to preserve (from "exception-safe and re-entrant" work, com
 
 ### Docs pipeline (Great Docs / Quarto)
 
-Sources are `README.md` (homepage), `user_guide/*.qmd` (the guide pages, numeric prefixes stripped in the output URLs, grouped by `guide-section` frontmatter), `change-log.md`, the library docstrings, and the hand-written agent skill `skills/jinja-partials/SKILL.md` (copied verbatim via `skill.file`; use absolute URLs in it), configured by hand-edited `great-docs.yml`. `scripts/build_docs.py` runs `great-docs build` into the ephemeral, fully gitignored `great-docs/` dir, mirrors `great-docs/_site/` into the **committed** `docs/` folder, then runs `scripts/postprocess_site.py`. The site deploys to https://mkennedy.codes/docs/jinja-partials/ via git push + server-side git pull.
+Sources are `README.md` (homepage), `docs-source/user_guide/*.qmd` (the guide pages, numeric prefixes stripped in the output URLs, grouped by `guide-section` frontmatter), `change-log.md`, the library docstrings, and the hand-written agent skill `docs-source/skills/jinja-partials/SKILL.md` (copied verbatim via `skill.file`; use absolute URLs in it), configured by hand-edited `docs-source/great-docs.yml`. `scripts/build_docs.py` runs the latest Great Docs release with `uvx --with-editable .`, never one from the venv, so there is nothing to install or upgrade. It builds into the gitignored `docs-source/_quarto/` and `docs-source/_site/`, mirrors `docs-source/_site/` into the **committed** `docs/` folder, then runs `scripts/postprocess_site.py`. The site deploys to https://mkennedy.codes/docs/jinja-partials/ via git push + server-side git pull.
 
-- **Never hand-edit `docs/`** — it is generated output, deleted and rebuilt wholesale on every build. **Never edit anything under `great-docs/`** either. Content changes go in README.md, `user_guide/`, docstrings, change-log.md, `skills/jinja-partials/SKILL.md`, or great-docs.yml; HTML output corrections go in `scripts/postprocess_site.py`.
-- `scripts/build_docs.py` refuses to mirror a build that lacks `llms.txt`, `llms-full.txt`, the skill files, or the user guide section inside `llms-full.txt` (Great Docs prints "Could not import" and still reports success when it cannot import the package). Only the user guide pages are included in `llms-full.txt`; the README is not.
-- `scripts/postprocess_site.py` patches known Great Docs 0.13 output bugs and prints per-fix counts — after a Great Docs upgrade, watch for counts dropping to 0 (fix may be removable) or new breakage.
-- `scripts/fix_readme_code_comments.py` is a Quarto pre-render hook (wired in `great-docs.yml`) that repairs `#` comments inside README code fences after heading demotion — removing it silently corrupts Python examples on the docs homepage.
+- **Never hand-edit `docs/`** — it is generated output, deleted and rebuilt wholesale on every build. **Never edit anything under `docs-source/_quarto/` or `docs-source/_site/`** either. Content changes go in README.md, docstrings, change-log.md, or `docs-source/` (`user_guide/`, `skills/jinja-partials/SKILL.md`, `great-docs.yml`); HTML output corrections go in `scripts/postprocess_site.py`.
+- `scripts/build_docs.py` refuses to mirror a build that lacks `changelog.html`, `llms.txt`, `llms-full.txt`, the skill files, or the user guide section inside `llms-full.txt` (Great Docs prints "Could not import" and still reports success when it cannot import the package). Only the user guide pages are included in `llms-full.txt`; the README is not. Give it a GitHub token (`GH_TOKEN=$(gh auth token)`): the changelog page and version badge come from GitHub Releases, and when the anonymous API limit is used up Great Docs leaves them out and still reports success.
+- `scripts/postprocess_site.py` patches known Great Docs 0.18 output bugs (`**data` in the `render_partial` signatures, `…` in code, the home page title, the version badge) and prints per-fix counts. It warns when a count is 0: either Great Docs fixed the bug and the fix can go, or the markup changed and the bug is back. Look at the page to tell which.
 - Preview with `scripts/serve_docs.py` (serves under the production `/docs/jinja-partials/` subpath); a plain `http.server` in `docs/` will 404 on assets.
-- Keep `seo.canonical.base_url` set and `mcp.enabled: false` in `great-docs.yml` (auto-detection points canonicals at the wrong domain; enabling MCP renders an empty tab).
+- Keep `seo.canonical.base_url` set and `mcp.enabled: false` in `docs-source/great-docs.yml` (auto-detection points canonicals at the wrong domain; enabling MCP renders an empty tab).
 
 ### Examples
 

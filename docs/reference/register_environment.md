@@ -1,10 +1,10 @@
-## register_environment()
-
+# register_environment()
 
 Register jinja_partials with a plain Jinja2 environment.
 
-
 Usage
+
+[Source](https://github.com/mikeckennedy/jinja_partials/blob/main/jinja_partials/__init__.py#L666-L693)
 
 ``` python
 register_environment(
@@ -13,19 +13,15 @@ register_environment(
 )
 ```
 
-
 Use this for standalone Jinja2 usage or frameworks without dedicated support. Handles both sync and async (enable_async=True) environments.
 
-
 ## Parameters
-
 
 `env: Environment`  
 The Jinja2 Environment to make render_partial available in.
 
 `markup: bool = False`  
 When True, wrap rendered partials in markupsafe.Markup. Defaults to False, so with autoescaping on, pass markup=True or the fragment is inserted as escaped text.
-
 
 ## Example
 

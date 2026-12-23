@@ -136,3 +136,6 @@ docs/build-timings.json
 .ruff_cache/
 docs/build-timings.json
 .DS_Store
+/docs-source/_quarto/
+/docs-source/_site/
+/docs-source/.cache/

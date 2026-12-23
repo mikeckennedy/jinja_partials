@@ -2,8 +2,7 @@
 
 The designer's refresh from [Why partials](why-partials.md) has landed. The view count has thousands separators, the author is a link, and because there is one card instead of fourteen, the change was one file. The remaining question is how you know it is right on every page, and the pleasant answer is that you do not have to look at every page. A partial has an explicit list of inputs and produces a string, which is about the most testable shape a piece of a web app can have. No browser, no full page, no database; you need the fragment's name and a few keyword arguments. The patterns below are the ones the library's own suite uses, so they are known to work.
 
-
-# Flask
+## Flask
 
 [render_partial](../reference/render_partial.md#jinja_partials.render_partial) with no renderer falls back to `flask.render_template`, which needs an app and a request context. A fixture provides both, and every test after that is two lines:
 
@@ -28,8 +27,7 @@ def test_video_square(app):
 
 That assertion is the thousands separators from the refresh, checked once, on behalf of every page that renders the card. A bad template name raises `jinja2.TemplateNotFound`, so `pytest.raises(TemplateNotFound)` is the right assertion when you want to prove a rename did not leave a dangling reference behind.
 
-
-# FastAPI and Starlette
+## FastAPI and Starlette
 
 After registration, the bound function is the [render_partial](../reference/render_partial.md#jinja_partials.render_partial) global on the environment. You can call it directly, and you do not need the app running:
 
@@ -51,8 +49,7 @@ def test_card_partial():
 
 Outside a lifespan, async environments render through a per-registration fallback pool, so a plain synchronous test function is enough. When you do want the full request path, `with TestClient(app) as client:` runs the lifespan; the pool is created on entry and shut down on exit, and the app can be started and stopped as many times as the suite likes. That re-entrancy is tested, because it was once broken.
 
-
-# Quart
+## Quart
 
 Quart's `app.test_app()` context runs the `before_serving` and `after_serving` hooks, which is where the render pool lives. Drive it with `asyncio.run` from an ordinary synchronous test:
 
@@ -73,8 +70,7 @@ def test_quart_partial():
     assert 'beginner' in asyncio.run(cycle())
 ```
 
-
-# Plain Jinja2
+## Plain Jinja2
 
 ``` python
 from jinja2 import Environment, FileSystemLoader

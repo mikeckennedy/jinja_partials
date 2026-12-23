@@ -12,8 +12,7 @@ Every one of those cards started as a copy and paste, because Jinja templates ma
 
 [render_partial](../reference/render_partial.md#jinja_partials.render_partial) takes the path of a fragment file and the data it needs, renders it, and hands back safe HTML. The fragment sees `video` and nothing else. It cannot quietly depend on some page-level variable, because it never receives any. You can read its inputs at the call site, rename at the boundary (the loop's `v` becomes the card's `video`), and nest fragments inside fragments as deep as the design needs. The designer's fifteen minutes become fifteen minutes.
 
-
-# But Jinja already has include and macro
+## But Jinja already has include and macro
 
 It does, and both are nearly right, which is exactly why they are frustrating.
 
@@ -23,8 +22,7 @@ It does, and both are nearly right, which is exactly why they are frustrating.
 
 The original back-and-forth on this question is preserved in [issue \#1](https://github.com/mikeckennedy/jinja_partials/issues/1), if you enjoy that sort of thing.
 
-
-# What is in the box
+## What is in the box
 
 - One registration call per app, at startup. Flask, Quart, FastAPI, Starlette, or any Jinja2 environment you have lying around.
 - A `render_partial(template_name, **data)` global inside every template. It returns `Markup`, so autoescaping leaves your fragment alone.

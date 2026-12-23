@@ -8,33 +8,49 @@ This is the API documentation for the jinja_partials library.
 Register render_partial with your web framework once at app startup.
 
 
-register_extensions(app: 'Flask') -> None
+register_extensions(app: Flask) -> None
 
 Register jinja_partials with a Flask application.
 
+::: {.doc-text}
+
 Makes render_partial available as a global function in the app's Jinja
 templates, rendering with flask.render_template.
+:::
 
-Args:
-    app: The Flask application instance.
+## Parameters {.doc-parameters}
 
-Raises:
-    PartialsException: If Flask is not installed.
+::: {.doc-definition-items}
+<code>[app]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Flask]{.doc-parameter-annotation}</code>
 
-Example:
-    Register once at startup:
+:   The Flask application instance.
+:::
 
-    ```python
-    import flask
-    import jinja_partials
+## Raises {.doc-raises}
 
-    app = flask.Flask(__name__)
-    jinja_partials.register_extensions(app)
-    ```
+::: {.doc-definition-items}
+<code> [PartialsException]{.doc-parameter-annotation}</code>
 
-register_fastapi_extensions(app: 'FastAPI', templates: 'FastAPIJinja2Templates', max_workers: int = 4) -> None
+:   If Flask is not installed.
+:::
+
+## Example {.doc-example}
+
+Register once at startup:
+
+```python
+import flask
+import jinja_partials
+
+app = flask.Flask(__name__)
+jinja_partials.register_extensions(app)
+```
+
+register_fastapi_extensions(app: FastAPI, templates: FastAPIJinja2Templates, max_workers: int = 4) -> None
 
 Register jinja_partials with a FastAPI application.
+
+::: {.doc-text}
 
 This creates a dedicated ThreadPoolExecutor for rendering partials in async
 environments. The executor is created when the app's lifespan starts and is
@@ -43,32 +59,52 @@ the app can be started and stopped repeatedly (e.g. multiple TestClient
 cycles). Outside a lifespan cycle, partials render directly for sync
 environments, or via a per-registration fallback executor with the same
 max_workers for async (enable_async=True) environments.
+:::
 
-Args:
-    app: The FastAPI application instance.
-    templates: The Jinja2Templates instance used for rendering.
-    max_workers: Maximum number of worker threads for rendering partials.
-                 Defaults to 4.
+## Parameters {.doc-parameters}
 
-Raises:
-    PartialsException: If FastAPI is not installed.
+::: {.doc-definition-items}
+<code>[app]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [FastAPI]{.doc-parameter-annotation}</code>
 
-Example:
-    Register during app setup:
+:   The FastAPI application instance.
 
-    ```python
-    from fastapi import FastAPI
-    from fastapi.templating import Jinja2Templates
-    import jinja_partials
+<code>[templates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [FastAPIJinja2Templates]{.doc-parameter-annotation}</code>
 
-    app = FastAPI()
-    templates = Jinja2Templates(directory='templates')
-    jinja_partials.register_fastapi_extensions(app, templates)
-    ```
+:   The Jinja2Templates instance used for rendering.
 
-register_starlette_extensions(templates: 'Jinja2Templates', app: ForwardRef('Starlette') | None = None, max_workers: int = 4) -> None
+<code>[max_workers]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[4]{.dv}]{.doc-parameter-default}</code>
+
+:   Maximum number of worker threads for rendering partials.
+             Defaults to 4.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [PartialsException]{.doc-parameter-annotation}</code>
+
+:   If FastAPI is not installed.
+:::
+
+## Example {.doc-example}
+
+Register during app setup:
+
+```python
+from fastapi import FastAPI
+from fastapi.templating import Jinja2Templates
+import jinja_partials
+
+app = FastAPI()
+templates = Jinja2Templates(directory='templates')
+jinja_partials.register_fastapi_extensions(app, templates)
+```
+
+register_starlette_extensions(templates: Jinja2Templates, app: Optional[Starlette] = None, max_workers: int = 4) -> None
 
 Register jinja_partials with Starlette templates.
+
+::: {.doc-text}
 
 If an app is provided, creates a dedicated ThreadPoolExecutor when the
 app's lifespan starts and shuts it down when the lifespan exits - even if
@@ -77,38 +113,58 @@ repeatedly; outside lifespan cycles, async renders use a per-registration
 fallback executor with the same max_workers. Without an app, partials
 render directly for sync environments, or via a shared module-level
 executor for async (enable_async=True) environments.
+:::
 
-Args:
-    templates: The Jinja2Templates instance used for rendering.
-    app: Optional Starlette application instance for lifecycle management.
-    max_workers: Maximum number of worker threads for rendering partials.
-                 Only used when app is provided. Defaults to 4.
+## Parameters {.doc-parameters}
 
-Raises:
-    PartialsException: If Starlette is not installed.
+::: {.doc-definition-items}
+<code>[templates]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Jinja2Templates]{.doc-parameter-annotation}</code>
 
-Example:
-    With lifecycle management (note that templates comes first):
+:   The Jinja2Templates instance used for rendering.
 
-    ```python
-    from starlette.applications import Starlette
-    from starlette.templating import Jinja2Templates
-    import jinja_partials
+<code>[app]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Optional[Starlette]]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
-    templates = Jinja2Templates(directory='templates')
-    app = Starlette(routes=[...])
-    jinja_partials.register_starlette_extensions(templates, app=app)
-    ```
+:   Optional Starlette application instance for lifecycle management.
 
-    Without lifecycle management (backwards compatible):
+<code>[max_workers]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[4]{.dv}]{.doc-parameter-default}</code>
 
-    ```python
-    jinja_partials.register_starlette_extensions(templates)
-    ```
+:   Maximum number of worker threads for rendering partials.
+             Only used when app is provided. Defaults to 4.
+:::
 
-register_quart_extensions(app: 'Quart', max_workers: int = 4) -> None
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [PartialsException]{.doc-parameter-annotation}</code>
+
+:   If Starlette is not installed.
+:::
+
+## Example {.doc-example}
+
+With lifecycle management (note that templates comes first):
+
+```python
+from starlette.applications import Starlette
+from starlette.templating import Jinja2Templates
+import jinja_partials
+
+templates = Jinja2Templates(directory='templates')
+app = Starlette(routes=[...])
+jinja_partials.register_starlette_extensions(templates, app=app)
+```
+
+Without lifecycle management (backwards compatible):
+
+```python
+jinja_partials.register_starlette_extensions(templates)
+```
+
+register_quart_extensions(app: Quart, max_workers: int = 4) -> None
 
 Register jinja_partials with a Quart application.
+
+::: {.doc-text}
 
 This creates a dedicated ThreadPoolExecutor for rendering partials in async
 environments. The executor is created when the app starts serving and shut
@@ -116,49 +172,76 @@ down when it stops, so the app can be started and stopped repeatedly (an
 executor left behind by a failed startup is replaced on the next start).
 Outside a serving cycle, partials render via a per-registration fallback
 executor with the same max_workers.
+:::
 
-Args:
-    app: The Quart application instance.
-    max_workers: Maximum number of worker threads for rendering partials.
-                 Defaults to 4.
+## Parameters {.doc-parameters}
 
-Raises:
-    PartialsException: If Quart is not installed.
+::: {.doc-definition-items}
+<code>[app]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Quart]{.doc-parameter-annotation}</code>
 
-Example:
-    Register once at startup:
+:   The Quart application instance.
 
-    ```python
-    from quart import Quart
-    import jinja_partials
+<code>[max_workers]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [int]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[4]{.dv}]{.doc-parameter-default}</code>
 
-    app = Quart(__name__)
-    jinja_partials.register_quart_extensions(app)
-    ```
+:   Maximum number of worker threads for rendering partials.
+             Defaults to 4.
+:::
 
-register_environment(env: jinja2.environment.Environment, markup: bool = False) -> None
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [PartialsException]{.doc-parameter-annotation}</code>
+
+:   If Quart is not installed.
+:::
+
+## Example {.doc-example}
+
+Register once at startup:
+
+```python
+from quart import Quart
+import jinja_partials
+
+app = Quart(__name__)
+jinja_partials.register_quart_extensions(app)
+```
+
+register_environment(env: Environment, markup: bool = False) -> None
 
 Register jinja_partials with a plain Jinja2 environment.
 
+::: {.doc-text}
+
 Use this for standalone Jinja2 usage or frameworks without dedicated support.
 Handles both sync and async (enable_async=True) environments.
+:::
 
-Args:
-    env: The Jinja2 Environment to make render_partial available in.
-    markup: When True, wrap rendered partials in markupsafe.Markup.
-            Defaults to False, so with autoescaping on, pass markup=True
-            or the fragment is inserted as escaped text.
+## Parameters {.doc-parameters}
 
-Example:
-    Register with a standalone environment:
+::: {.doc-definition-items}
+<code>[env]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Environment]{.doc-parameter-annotation}</code>
 
-    ```python
-    from jinja2 import Environment, FileSystemLoader
-    import jinja_partials
+:   The Jinja2 Environment to make render_partial available in.
 
-    env = Environment(loader=FileSystemLoader('templates'), autoescape=True)
-    jinja_partials.register_environment(env, markup=True)
-    ```
+<code>[markup]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[False]{.va}]{.doc-parameter-default}</code>
+
+:   When True, wrap rendered partials in markupsafe.Markup.
+        Defaults to False, so with autoescaping on, pass markup=True
+        or the fragment is inserted as escaped text.
+:::
+
+## Example {.doc-example}
+
+Register with a standalone environment:
+
+```python
+from jinja2 import Environment, FileSystemLoader
+import jinja_partials
+
+env = Environment(loader=FileSystemLoader('templates'), autoescape=True)
+jinja_partials.register_environment(env, markup=True)
+```
 
 
 ## Rendering
@@ -166,66 +249,110 @@ Example:
 Render partial templates directly or build framework-specific renderers.
 
 
-render_partial(template_name: str, renderer: Callable[..., Any] | None = None, markup: bool = True, **data: Any) -> markupsafe.Markup | str
+render_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: Literal[True] = ..., **data: Any) -> Markup
+render_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., *, markup: Literal[False], **data: Any) -> str
+render_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: bool = ..., **data: Any) -> Union[Markup, str]
 
 Render a partial template and return the resulting HTML fragment.
 
-Args:
-    template_name: Path of the template within the templates folder,
-        e.g. `shared/partials/video_image.html`. Names that leave the folder
-        raise ``jinja2.TemplateNotFound``; map any request-supplied value to a
-        name you wrote rather than building the path from it.
-    renderer: Callable that renders the template with the given keyword
-        arguments. Defaults to flask.render_template when Flask is installed.
-    markup: When True (the default), wrap the result in markupsafe.Markup
-        so it is not re-escaped when inserted into another template.
-    **data: Model data passed to the template as keyword arguments.
+## Parameters {.doc-parameters}
 
-Returns:
-    The rendered fragment as Markup, or str when markup=False.
+::: {.doc-definition-items}
+<code>[template_name]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str]{.doc-parameter-annotation}</code>
 
-Raises:
-    PartialsException: If no renderer is specified and Flask is not installed.
+:   Path of the template within the templates folder,
+    e.g. `shared/partials/video_image.html`. Names that leave the folder
+    raise ``jinja2.TemplateNotFound``; map any request-supplied value to a
+    name you wrote rather than building the path from it.
 
-Example:
-    Inside a template, after any ``register_*`` call:
+<code>[renderer]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Optional[Callable[..., Any]]]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [None]{.doc-parameter-default}</code>
 
-    ```html
-    {{ render_partial('shared/partials/video_square.html', video=v) }}
-    ```
+:   Callable that renders the template with the given keyword
+    arguments. Defaults to flask.render_template when Flask is installed.
 
-    From Python in a Flask request context, for example in a test:
+<code>[markup]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[True]{.va}]{.doc-parameter-default}</code>
 
-    ```python
-    html = jinja_partials.render_partial('shared/partials/video_square.html', video=video)
-    ```
+:   When True (the default), wrap the result in markupsafe.Markup
+    so it is not re-escaped when inserted into another template.
 
-generate_render_partial(renderer: Callable[..., Any], markup: bool = True) -> Callable[..., markupsafe.Markup | str]
+<code>[**data]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Any]{.doc-parameter-annotation}</code>
+
+:   Model data passed to the template as keyword arguments.
+:::
+
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Union[Markup, str]]{.doc-parameter-annotation}</code>
+
+:   The rendered fragment as Markup, or str when markup=False.
+:::
+
+## Raises {.doc-raises}
+
+::: {.doc-definition-items}
+<code> [PartialsException]{.doc-parameter-annotation}</code>
+
+:   If no renderer is specified and Flask is not installed.
+:::
+
+## Example {.doc-example}
+
+Inside a template, after any ``register_*`` call:
+
+```html
+{{ render_partial('shared/partials/video_square.html', video=v) }}
+```
+
+From Python in a Flask request context, for example in a test:
+
+```python
+html = jinja_partials.render_partial('shared/partials/video_square.html', video=video)
+```
+
+generate_render_partial(renderer: Callable[..., Any], markup: Literal[True] = ...) -> Callable[..., Markup]
+generate_render_partial(renderer: Callable[..., Any], markup: Literal[False]) -> Callable[..., str]
+generate_render_partial(renderer: Callable[..., Any], markup: bool) -> Callable[..., Union[Markup, str]]
 
 Create a render_partial function bound to a specific renderer.
 
-Args:
-    renderer: Callable that renders a template name plus keyword arguments to a string.
-    markup: When True (the default), results are wrapped in markupsafe.Markup.
+## Parameters {.doc-parameters}
 
-Returns:
-    A callable with the same signature as render_partial that uses the bound renderer.
+::: {.doc-definition-items}
+<code>[renderer]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Callable[..., Any]]{.doc-parameter-annotation}</code>
 
-Note:
-    The template name reaches ``renderer`` exactly as the template wrote it. The
-    built-in renderers hand it to Jinja's loader, which refuses names that leave
-    the templates folder (``..`` segments, absolute paths); a custom renderer that
-    loads files some other way must enforce that itself.
+:   Callable that renders a template name plus keyword arguments to a string.
 
-Example:
-    Install a custom renderer as the ``render_partial`` global:
+<code>[markup]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [bool]{.doc-parameter-annotation} [=]{.doc-parameter-default-sep .op} [[True]{.va}]{.doc-parameter-default}</code>
 
-    ```python
-    def renderer(template_name: str, **data) -> str:
-        return env.get_template(template_name).render(**data)
+:   When True (the default), results are wrapped in markupsafe.Markup.
+:::
 
-    env.globals.update(render_partial=jinja_partials.generate_render_partial(renderer))
-    ```
+## Returns {.doc-returns}
+
+::: {.doc-definition-items}
+<code> [Callable[..., Union[Markup, str]]]{.doc-parameter-annotation}</code>
+
+:   A callable with the same signature as render_partial that uses the bound renderer.
+:::
+
+## Note {.doc-note}
+
+The template name reaches ``renderer`` exactly as the template wrote it. The
+built-in renderers hand it to Jinja's loader, which refuses names that leave
+the templates folder (``..`` segments, absolute paths); a custom renderer that
+loads files some other way must enforce that itself.
+
+## Example {.doc-example}
+
+Install a custom renderer as the ``render_partial`` global:
+
+```python
+def renderer(template_name: str, **data) -> str:
+    return env.get_template(template_name).render(**data)
+
+env.globals.update(render_partial=jinja_partials.generate_render_partial(renderer))
+```
 
 
 ## Jinja2 extension
@@ -233,38 +360,48 @@ Example:
 Declarative registration via the Jinja2 extension mechanism.
 
 
-PartialsJinjaExtension(environment: jinja2.environment.Environment) -> None
+PartialsJinjaExtension(environment: Environment)
 
 Jinja2 extension that automatically registers render_partial functionality.
 
+::: {.doc-text}
+
 The extension automatically makes render_partial available as a global
 function in templates. By default, markup is enabled.
+:::
 
-Note:
-    Partials registered this way render directly through the Jinja2
-    environment rather than flask.render_template, so Flask context
-    processors and the template_rendered signal do not apply inside
-    partials (g, request, and session remain available because Flask
-    installs them as environment globals). Flask apps that rely on
-    context processors should use register_extensions instead.
+## Note {.doc-note}
 
-Args:
-    environment: The Jinja2 environment the extension is loaded into.
-        Jinja2 passes this automatically when the class is listed in
-        extensions=[...].
+Partials registered this way render directly through the Jinja2
+environment rather than flask.render_template, so Flask context
+processors and the template_rendered signal do not apply inside
+partials (g, request, and session remain available because Flask
+installs them as environment globals). Flask apps that rely on
+context processors should use register_extensions instead.
 
-Example:
-    Enable the extension on a Jinja2 environment:
+## Parameters {.doc-parameters}
 
-    ```python
-    from jinja2 import Environment, FileSystemLoader
+::: {.doc-definition-items}
+<code>[environment]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [Environment]{.doc-parameter-annotation}</code>
 
-    env = Environment(
-        loader=FileSystemLoader('templates'),
-        extensions=['jinja_partials.PartialsJinjaExtension'],
-    )
-    html = env.get_template('home/index.html').render(videos=videos)
-    ```
+:   The Jinja2 environment the extension is loaded into.
+    Jinja2 passes this automatically when the class is listed in
+    extensions=[...].
+:::
+
+## Example {.doc-example}
+
+Enable the extension on a Jinja2 environment:
+
+```python
+from jinja2 import Environment, FileSystemLoader
+
+env = Environment(
+    loader=FileSystemLoader('templates'),
+    extensions=['jinja_partials.PartialsJinjaExtension'],
+)
+html = env.get_template('home/index.html').render(videos=videos)
+```
 
 
 ## Exceptions
@@ -272,25 +409,30 @@ Example:
 Errors raised by jinja_partials.
 
 
-PartialsException
+PartialsException()
 
 Raised when jinja_partials is misconfigured or a required web framework is not installed.
+
+::: {.doc-text}
 
 Every ``register_*`` function raises it when its framework cannot be imported, and
 ``render_partial`` raises it when called with no renderer outside Flask. A template
 that cannot be found raises ``jinja2.TemplateNotFound`` instead.
+:::
 
-Example:
-    Catch it to give a clearer startup error:
+## Example {.doc-example}
 
-    ```python
-    import jinja_partials
+Catch it to give a clearer startup error:
 
-    try:
-        jinja_partials.register_quart_extensions(app)
-    except jinja_partials.PartialsException as e:
-        raise SystemExit(f'jinja_partials setup failed: {e}')
-    ```
+```python
+import jinja_partials
+
+try:
+    jinja_partials.register_quart_extensions(app)
+except jinja_partials.PartialsException as e:
+    raise SystemExit(f'jinja_partials setup failed: {e}')
+```
+
 
 
 ----------------------------------------------------------------------

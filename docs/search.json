@@ -40,7 +40,7 @@
     "href": "user-guide/frameworks.html",
     "title": "Frameworks",
     "section": "",
-    "text": "Your templates never find out which framework is running them. { render_partial(...) } looks identical in a Flask app from 2019 and a FastAPI app you started this morning. What changes is one registration line, and for the async frameworks, how you render the page that contains the partials. Register exactly once per app, at startup, and the rest of this page is about which line to write.\n\nFlask\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)\nFlask is the original home of this library, and it gets the richest behavior. This is the only path that renders partials through flask.render_template, so everything you expect in a page is also there in a partial: context processors, the template_rendered signal, g, request, and session. If a partial wants the current user from a context processor, this is the registration that gives it one.\n\n\nQuart\nfrom quart import Quart\nimport jinja_partials\n\napp = Quart(__name__)\njinja_partials.register_quart_extensions(app)\nQuart templates are async, which is where things get interesting (see the page-level rule below and How it works for the full story). Registration adds before_serving and after_serving hooks that create and later shut down a dedicated thread pool for rendering partials. Pages render with await render_template(...) exactly as they always did.\n\n\nFastAPI\nfrom fastapi import FastAPI\nfrom fastapi.templating import Jinja2Templates\nimport jinja_partials\n\napp = FastAPI()\ntemplates = Jinja2Templates(directory='templates')\njinja_partials.register_fastapi_extensions(app, templates)\nRegistration wraps the app’s lifespan, so the render pool exists for exactly as long as the app is serving and not a moment longer. If you already pass lifespan= to FastAPI, it keeps running, startup and shutdown both, and whatever state it yields still reaches your routes.\n\n\nStarlette\nfrom starlette.applications import Starlette\nfrom starlette.templating import Jinja2Templates\nimport jinja_partials\n\ntemplates = Jinja2Templates(directory='templates')\napp = Starlette(routes=[...])\njinja_partials.register_starlette_extensions(templates, app=app)\nRead that last line twice. templates comes first, and app is a keyword. It is the reverse of the FastAPI call, for the historical reason that Starlette support predates the app-aware version and the signature kept its original first argument. Passing the app is optional but recommended: with it you get a pool tied to the lifespan and a working max_workers; without it, async renders go through a shared module-level pool and max_workers is ignored.\n\n\nThe page-level rule for async environments\nQuart, FastAPI, and Starlette apps usually create their Jinja environment with enable_async=True. jinja_partials handles partials in those environments without any template changes. The page that contains them is your job, and there is exactly one rule: render it with await template.render_async(...) and return an HTMLResponse.\nfrom fastapi.responses import HTMLResponse\n\n\n@app.get('/')\nasync def index() -&gt; HTMLResponse:\n    template = templates.get_template('home/index.html')\n    return HTMLResponse(await template.render_async(items=items))\nThe tempting alternative, templates.TemplateResponse(...), calls the synchronous render(). On an async template that means asyncio.run() being invoked from inside the event loop that is already running your request, and Python declines with RuntimeError: asyncio.run() cannot be called from a running event loop. The partials were never the problem; the page was. On a synchronous environment, TemplateResponse is perfectly fine and partials work the same way.\nThe FastAPI, Starlette, and Quart examples in the repository all follow this rule, so you can copy a working route rather than remembering it.\n\n\nPlain Jinja2\nNo framework? A framework the library has not heard of? Rendering email templates from a worker process? Register with the environment directly:\nfrom jinja2 import Environment, FileSystemLoader\nimport jinja_partials\n\nenv = Environment(loader=FileSystemLoader('templates'), autoescape=True)\njinja_partials.register_environment(env, markup=True)\nThe markup=True is not decoration. register_environment is the one registration function whose markup defaults to False, kept that way for backwards compatibility. With autoescaping on, the default inserts your fragment as escaped text, and you get a page full of visible angle brackets. Pass markup=True and move on with your life.\n\n\nThe declarative extension\nPartialsJinjaExtension performs the same registration (always with markup=True) from the environment’s extensions list. It suits frameworks and settings files that configure Jinja declaratively rather than in code:\nfrom jinja2 import Environment, FileSystemLoader\n\nenv = Environment(\n    loader=FileSystemLoader('templates'),\n    extensions=['jinja_partials.PartialsJinjaExtension'],\n)\nOn a Flask app you can add it with app.jinja_env.add_extension('jinja_partials.PartialsJinjaExtension'), and it works, with one subtlety. Partials then render through the Jinja environment rather than flask.render_template, so context processor values and the template_rendered signal are not applied inside them. g, request, and session are still there, because Flask installs those as environment globals rather than through context processors. If your partials read context processor values, use register_extensions(app) and keep the extension for environments that are not Flask.\n\n\nThe same table, at a glance\n\n\n\n\n\n\n\n\n\nRegistration\nPartials render through\nmarkup\nFlask context processors in partials\n\n\n\n\nregister_extensions(app)\nflask.render_template\nalways True\nyes\n\n\nregister_quart_extensions(app)\napp’s Jinja environment, lifespan-managed pool\nalways True\nn/a\n\n\nregister_fastapi_extensions(app, templates)\ntemplates.env, lifespan-managed pool\nalways True\nn/a\n\n\nregister_starlette_extensions(templates, app=app)\ntemplates.env, lifespan-managed pool\nalways True\nn/a\n\n\nregister_starlette_extensions(templates)\ntemplates.env, shared module pool\nalways True\nn/a\n\n\nregister_environment(env, markup=...)\nenv\ndefaults to False\nno\n\n\nPartialsJinjaExtension\nthe environment it is loaded into\nalways True\nno\n\n\n\nEvery row is built on the same primitive, generate_render_partial(renderer), and How it works shows how little code sits behind this table. When one of these paths misbehaves, Troubleshooting names the symptom and the fix.",
+    "text": "Your templates never find out which framework is running them. { render_partial(...) } looks identical in a Flask app from 2019 and a FastAPI app you started this morning. What changes is one registration line, and for the async frameworks, how you render the page that contains the partials. Register exactly once per app, at startup, and the rest of this page is about which line to write.\n\nFlask\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)\nFlask is the original home of this library, and it gets the richest behavior. This is the only path that renders partials through flask.render_template, so everything you expect in a page is also there in a partial: context processors, the template_rendered signal, g, request, and session. If a partial wants the current user from a context processor, this is the registration that gives it one.\n\n\nQuart\nfrom quart import Quart\nimport jinja_partials\n\napp = Quart(__name__)\njinja_partials.register_quart_extensions(app)\nQuart templates are async, which is where things get interesting (see the page-level rule below and How it works for the full story). Registration adds before_serving and after_serving hooks that create and later shut down a dedicated thread pool for rendering partials. Pages render with await render_template(...) exactly as they always did.\n\n\nFastAPI\nfrom fastapi import FastAPI\nfrom fastapi.templating import Jinja2Templates\nimport jinja_partials\n\napp = FastAPI()\ntemplates = Jinja2Templates(directory='templates')\njinja_partials.register_fastapi_extensions(app, templates)\nRegistration wraps the app’s lifespan, so the render pool exists for exactly as long as the app is serving and not a moment longer. If you already pass lifespan= to FastAPI, it keeps running, startup and shutdown both, and whatever state it yields still reaches your routes.\n\n\nStarlette\nfrom starlette.applications import Starlette\nfrom starlette.templating import Jinja2Templates\nimport jinja_partials\n\ntemplates = Jinja2Templates(directory='templates')\napp = Starlette(routes=[...])\njinja_partials.register_starlette_extensions(templates, app=app)\nRead that last line twice. templates comes first, and app is a keyword. It is the reverse of the FastAPI call, for the historical reason that Starlette support predates the app-aware version and the signature kept its original first argument. Passing the app is optional but recommended: with it you get a pool tied to the lifespan and a working max_workers; without it, async renders go through a shared module-level pool and max_workers is ignored.\n\n\nThe page-level rule for async environments\nQuart, FastAPI, and Starlette apps usually create their Jinja environment with enable_async=True. jinja_partials handles partials in those environments without any template changes. The page that contains them is your job, and there is exactly one rule: render it with await template.render_async(...) and return an HTMLResponse.\nfrom fastapi.responses import HTMLResponse\n\n\n@app.get('/')\nasync def index() -&gt; HTMLResponse:\n    template = templates.get_template('home/index.html')\n    return HTMLResponse(await template.render_async(items=items))\nThe tempting alternative, templates.TemplateResponse(...), calls the synchronous render(). On an async template that means asyncio.run() being invoked from inside the event loop that is already running your request, and Python declines with RuntimeError: asyncio.run() cannot be called from a running event loop. The partials were never the problem; the page was. On a synchronous environment, TemplateResponse is perfectly fine and partials work the same way.\nThe FastAPI, Starlette, and Quart examples in the repository all follow this rule, so you can copy a working route rather than remembering it.\n\n\nPlain Jinja2\nNo framework? A framework the library has not heard of? Rendering email templates from a worker process? Register with the environment directly:\nfrom jinja2 import Environment, FileSystemLoader\nimport jinja_partials\n\nenv = Environment(loader=FileSystemLoader('templates'), autoescape=True)\njinja_partials.register_environment(env, markup=True)\nThe markup=True is not decoration. register_environment is the one registration function whose markup defaults to False, kept that way for backwards compatibility. With autoescaping on, the default inserts your fragment as escaped text, and you get a page full of visible angle brackets. Pass markup=True and move on with your life.\n\n\nThe declarative extension\nPartialsJinjaExtension performs the same registration (always with markup=True) from the environment’s extensions list. It suits frameworks and settings files that configure Jinja declaratively rather than in code:\nfrom jinja2 import Environment, FileSystemLoader\n\nenv = Environment(\n    loader=FileSystemLoader('templates'),\n    extensions=['jinja_partials.PartialsJinjaExtension'],\n)\nOn a Flask app you can add it with app.jinja_env.add_extension('jinja_partials.PartialsJinjaExtension'), and it works, with one subtlety. Partials then render through the Jinja environment rather than flask.render_template, so context processor values and the template_rendered signal are not applied inside them. g, request, and session are still there, because Flask installs those as environment globals rather than through context processors. If your partials read context processor values, use register_extensions(app) and keep the extension for environments that are not Flask.\n\n\nThe same table, at a glance\n\n\n\nRegistration\nPartials render through\nmarkup\nFlask context processors in partials\n\n\n\n\nregister_extensions(app)\nflask.render_template\nalways True\nyes\n\n\nregister_quart_extensions(app)\napp’s Jinja environment, lifespan-managed pool\nalways True\nn/a\n\n\nregister_fastapi_extensions(app, templates)\ntemplates.env, lifespan-managed pool\nalways True\nn/a\n\n\nregister_starlette_extensions(templates, app=app)\ntemplates.env, lifespan-managed pool\nalways True\nn/a\n\n\nregister_starlette_extensions(templates)\ntemplates.env, shared module pool\nalways True\nn/a\n\n\nregister_environment(env, markup=...)\nenv\ndefaults to False\nno\n\n\nPartialsJinjaExtension\nthe environment it is loaded into\nalways True\nno\n\n\n\nEvery row is built on the same primitive, generate_render_partial(renderer), and How it works shows how little code sits behind this table. When one of these paths misbehaves, Troubleshooting names the symptom and the fix.",
     "crumbs": [
       "User Guide",
       "Using jinja_partials",
@@ -52,14 +52,14 @@
     "href": "skills.html",
     "title": "Skills",
     "section": "",
-    "text": "A skill is a package of structured files that teaches an AI coding agent how to work with a specific tool or framework. Install it in your agent and it will be able to run commands, edit configuration, write content, and troubleshoot problems without step-by-step guidance from you.\n\n  \n    ▶    Install this skill\n  \n  \n    \n      \nAny agent — install with npx:\nnpx skills add https://mkennedy.codes/docs/jinja-partials/\nCodex / OpenCode\nTell the agent:Fetch the skill file at https://mkennedy.codes/docs/jinja-partials/skill.md and follow the instructions.\nManual — download the skill file:\ncurl -O https://mkennedy.codes/docs/jinja-partials/skill.md\nOr browse the SKILL.md file.\n      \n    \n  \n\n\nSKILL.md\n---\nname: jinja-partials\ndescription: Reusable HTML fragments for Jinja2 templates in Flask, Quart, FastAPI, Starlette, or any Jinja2 environment, through a render_partial() template global that renders a fragment file with explicitly passed data and nests freely. Use when adding jinja_partials or jinja-partials to an app, writing or refactoring templates that repeat markup, serving HTMX fragments, choosing between include, macro, and render_partial, or when a partial renders as escaped text, raises PartialsException or TemplateNotFound, or a FastAPI or Starlette route fails with \"asyncio.run() cannot be called from a running event loop\".\nlicense: MIT\ncompatibility: Python 3.10 or newer; depends only on jinja2. Flask, Quart, FastAPI, and Starlette are optional and must be installed separately.\n---\n\n# jinja-partials\n\nRepeated HTML fragments in Jinja2 templates are hard to keep consistent. jinja_partials adds a `render_partial(template_name, **data)` global that renders a fragment file with exactly the keyword arguments you pass, returns `markupsafe.Markup` so autoescaping leaves it alone, and nests. Misconfiguration raises `jinja_partials.PartialsException`; a bad template name raises `jinja2.TemplateNotFound`.\n\n# Install\n\n`uv add jinja-partials` or `pip install jinja-partials`. Import as `jinja_partials`. Install your web framework yourself; the library never pulls one in.\n\n# Use\n\n```python\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)  # once, at startup, before serving\n```\n\n```html\n{# templates/home/index.html #}\n{% for v in videos %}\n    {{ render_partial('shared/partials/video_square.html', video=v) }}  {# outer v becomes inner video #}\n{% endfor %}\n```\n\nOther frameworks swap only the registration line (see the table). In a test, render a fragment directly: `templates.env.globals['render_partial']('shared/partials/card.html', item=item)`, or `jinja_partials.render_partial(name, **data)` inside a Flask request context.\n\n# Rules\n\n- A partial sees only the keyword arguments you pass it plus environment globals. It never inherits the caller's context the way `{% include %}` does; pass everything, and use `| default(...)` for optional inputs.\n- Template names are paths relative to the templates root with forward slashes and the extension, as for `render_template`. Jinja's loader refuses names that leave that root (`..`, absolute paths); a custom renderer bound with `generate_render_partial` must refuse them itself. When a request chooses the partial, map its value to a name you wrote rather than building a path from it.\n- `register_environment(env)` defaults to `markup=False`. With autoescaping on, that inserts the fragment as escaped text. Pass `markup=True`. Every other registration path and `PartialsJinjaExtension` already use `markup=True`.\n- `register_starlette_extensions(templates, app=app)` takes templates first and app as a keyword. The FastAPI order is `register_fastapi_extensions(app, templates)`. Swapping them fails with `AttributeError: 'Starlette' object has no attribute 'env'`.\n- Register once per app where it is built. A second `register_fastapi_extensions` or `register_starlette_extensions` call wraps the lifespan again, and a second Quart registration adds another pair of serving hooks. There is no idempotency guard.\n- Only `register_extensions(app)` on Flask renders partials through `flask.render_template`, so only there do context processors and the `template_rendered` signal apply inside partials. `PartialsJinjaExtension` on a Flask app skips them, though `g`, `request`, and `session` remain available as environment globals.\n- In FastAPI and Starlette with an `enable_async=True` environment, render the page with `await template.render_async(...)` and return `HTMLResponse`. `templates.TemplateResponse(...)` calls `asyncio.run()` inside the running loop and raises `RuntimeError`. Partials inside the page need no change.\n- Partials in async apps render on a thread pool (`max_workers=4` default) and the caller blocks for the result. Nested partials render on their own thread and do not count against `max_workers`. Renders beyond the pool size queue; they do not fail. Nesting deeper than `MAX_NESTED_RENDERS` (100) raises `RecursionError`, the sign of a partial that renders itself.\n- `render_partial` with no renderer falls back to `flask.render_template` and raises `PartialsException('No renderer specified')` when Flask is absent. Outside Flask, bind a renderer with `generate_render_partial`.\n- Framework imports are optional; `register_*` raises `PartialsException('Install &lt;Framework&gt; to use ...')` when the framework is missing.\n\n# Decision table\n\n| Need | Use |\n| --- | --- |\n| Flask app | `jinja_partials.register_extensions(app)` |\n| Quart app | `jinja_partials.register_quart_extensions(app, max_workers=4)` |\n| FastAPI app | `jinja_partials.register_fastapi_extensions(app, templates, max_workers=4)` |\n| Starlette app with lifespan-managed pool | `jinja_partials.register_starlette_extensions(templates, app=app, max_workers=4)` |\n| Starlette templates, no app | `jinja_partials.register_starlette_extensions(templates)` (shared module pool) |\n| Plain Jinja2 or unsupported framework | `jinja_partials.register_environment(env, markup=True)` |\n| Declarative environment config | `Environment(extensions=['jinja_partials.PartialsJinjaExtension'])` |\n| Custom render pipeline | `env.globals.update(render_partial=jinja_partials.generate_render_partial(renderer))` |\n| Fragment response for HTMX | return the partial from the route with the framework's normal render call ([recipe](https://mkennedy.codes/docs/jinja-partials/user-guide/quickstart.html#hand-the-same-card-to-htmx)) |\n| Flask context processors inside partials | `register_extensions(app)`, not the extension |\n\n# API\n\n- `render_partial(template_name, renderer=None, markup=True, **data) -&gt; Markup | str`: the primitive. Raises `PartialsException` without a renderer when Flask is absent; raises `TemplateNotFound` for a bad name.\n- `generate_render_partial(renderer, markup=True) -&gt; Callable`: binds `renderer(template_name, **data) -&gt; str`; install the result as the `render_partial` global.\n- `register_extensions(app: Flask) -&gt; None`: Flask; raises `PartialsException` if Flask is missing.\n- `register_quart_extensions(app: Quart, max_workers=4) -&gt; None`: Quart; pool created in `before_serving`, shut down in `after_serving`, stored in `app.extensions['jinja_partials_executor']`.\n- `register_fastapi_extensions(app: FastAPI, templates: Jinja2Templates, max_workers=4) -&gt; None`: wraps the lifespan; pool on `app.state.jinja_partials_executor`; an existing `lifespan=` keeps running.\n- `register_starlette_extensions(templates: Jinja2Templates, app: Starlette | None = None, max_workers=4) -&gt; None`: templates first; `max_workers` applies only with `app`.\n- `register_environment(env: Environment, markup=False) -&gt; None`: plain Jinja2, sync or async; pass `markup=True`.\n- `PartialsJinjaExtension(environment)`: Jinja2 extension; calls `register_environment(environment, markup=True)`.\n- `PartialsException(Exception)`: misconfiguration or missing framework.\n\n# Output\n\nPage template plus partial, and the rendered result:\n\n```html\n{# home/index.html #}            {# shared/partials/card.html #}\n{% for item in items %}          &lt;div class=\"card\"&gt;&lt;h3&gt;{{ item.title }}&lt;/h3&gt;&lt;/div&gt;\n  {{ render_partial('shared/partials/card.html', item=item) }}\n{% endfor %}\n```\n\n```html\n&lt;div class=\"card\"&gt;&lt;h3&gt;Python Basics&lt;/h3&gt;&lt;/div&gt;   &lt;!-- correct: Markup inserted verbatim --&gt;\n&lt;div class=\"card\"&gt;&lt;h3&gt;Python Basics&lt;/h3&gt;&lt;/div&gt;   &lt;!-- escaped text: markup=False on register_environment --&gt;\n```\n\nFix order when something is wrong: confirm the registration call ran once at startup, then the template path, then that every variable the fragment reads was passed, then `markup=True` on the plain Jinja2 path, then the page-level `render_async` rule in async apps.\n\n# Resources\n\n- Documentation: &lt;https://mkennedy.codes/docs/jinja-partials/&gt;\n- Frameworks: &lt;https://mkennedy.codes/docs/jinja-partials/user-guide/frameworks.html&gt;\n- Troubleshooting: &lt;https://mkennedy.codes/docs/jinja-partials/user-guide/troubleshooting.html&gt;\n- How it works: &lt;https://mkennedy.codes/docs/jinja-partials/user-guide/how-it-works.html&gt;\n- API reference: &lt;https://mkennedy.codes/docs/jinja-partials/reference/&gt;\n- llms.txt: &lt;https://mkennedy.codes/docs/jinja-partials/llms.txt&gt;\n- llms-full.txt: &lt;https://mkennedy.codes/docs/jinja-partials/llms-full.txt&gt;\n- Source: &lt;https://github.com/mikeckennedy/jinja_partials&gt;"
+    "text": "A skill is a package of structured files that teaches an AI coding agent how to work with a specific tool or framework. Install it in your agent and it will be able to run commands, edit configuration, write content, and troubleshoot problems without step-by-step guidance from you.\n\n  \n    ▶    Install this skill\n  \n  \n    \n      \nAny agent — install with npx:\nnpx skills add https://mkennedy.codes/docs/jinja-partials/\nCodex / OpenCode\nTell the agent:Fetch the skill file at https://mkennedy.codes/docs/jinja-partials/skill.md and follow the instructions.\nManual — download the skill file:\ncurl -O https://mkennedy.codes/docs/jinja-partials/skill.md\nOr browse the SKILL.md file.\n      \n    \n  \n\n\nSKILL.md\n---\nname: jinja-partials\ndescription: Reusable HTML fragments for Jinja2 templates in Flask, Quart, FastAPI, Starlette, or any Jinja2 environment, through a render_partial() template global that renders a fragment file with explicitly passed data and nests freely. Use when adding jinja_partials or jinja-partials to an app, writing or refactoring templates that repeat markup, serving HTMX fragments, choosing between include, macro, and render_partial, or when a partial renders as escaped text, raises PartialsException or TemplateNotFound, or a FastAPI or Starlette route fails with \"asyncio.run() cannot be called from a running event loop\".\nlicense: MIT\ncompatibility: Python 3.10 or newer; depends only on jinja2. Flask, Quart, FastAPI, and Starlette are optional and must be installed separately.\n---\n\n# jinja-partials\n\nRepeated HTML fragments in Jinja2 templates are hard to keep consistent. jinja_partials adds a `render_partial(template_name, **data)` global that renders a fragment file with exactly the keyword arguments you pass, returns `markupsafe.Markup` so autoescaping leaves it alone, and nests. Misconfiguration raises `jinja_partials.PartialsException`; a bad template name raises `jinja2.TemplateNotFound`.\n\n## Install\n\n`uv add jinja-partials` or `pip install jinja-partials`. Import as `jinja_partials`. Install your web framework yourself; the library never pulls one in.\n\n## Use\n\n```python\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)  # once, at startup, before serving\n```\n\n```html\n{# templates/home/index.html #}\n{% for v in videos %}\n    {{ render_partial('shared/partials/video_square.html', video=v) }}  {# outer v becomes inner video #}\n{% endfor %}\n```\n\nOther frameworks swap only the registration line (see the table). In a test, render a fragment directly: `templates.env.globals['render_partial']('shared/partials/card.html', item=item)`, or `jinja_partials.render_partial(name, **data)` inside a Flask request context.\n\n## Rules\n\n- A partial sees only the keyword arguments you pass it plus environment globals. It never inherits the caller's context the way `{% include %}` does; pass everything, and use `| default(...)` for optional inputs.\n- Template names are paths relative to the templates root with forward slashes and the extension, as for `render_template`. Jinja's loader refuses names that leave that root (`..`, absolute paths); a custom renderer bound with `generate_render_partial` must refuse them itself. When a request chooses the partial, map its value to a name you wrote rather than building a path from it.\n- `register_environment(env)` defaults to `markup=False`. With autoescaping on, that inserts the fragment as escaped text. Pass `markup=True`. Every other registration path and `PartialsJinjaExtension` already use `markup=True`.\n- `register_starlette_extensions(templates, app=app)` takes templates first and app as a keyword. The FastAPI order is `register_fastapi_extensions(app, templates)`. Swapping them fails with `AttributeError: 'Starlette' object has no attribute 'env'`.\n- Register once per app where it is built. A second `register_fastapi_extensions` or `register_starlette_extensions` call wraps the lifespan again, and a second Quart registration adds another pair of serving hooks. There is no idempotency guard.\n- Only `register_extensions(app)` on Flask renders partials through `flask.render_template`, so only there do context processors and the `template_rendered` signal apply inside partials. `PartialsJinjaExtension` on a Flask app skips them, though `g`, `request`, and `session` remain available as environment globals.\n- In FastAPI and Starlette with an `enable_async=True` environment, render the page with `await template.render_async(...)` and return `HTMLResponse`. `templates.TemplateResponse(...)` calls `asyncio.run()` inside the running loop and raises `RuntimeError`. Partials inside the page need no change.\n- Partials in async apps render on a thread pool (`max_workers=4` default) and the caller blocks for the result. Nested partials render on their own thread and do not count against `max_workers`. Renders beyond the pool size queue; they do not fail. Nesting deeper than `MAX_NESTED_RENDERS` (100) raises `RecursionError`, the sign of a partial that renders itself.\n- `render_partial` with no renderer falls back to `flask.render_template` and raises `PartialsException('No renderer specified')` when Flask is absent. Outside Flask, bind a renderer with `generate_render_partial`.\n- Framework imports are optional; `register_*` raises `PartialsException('Install &lt;Framework&gt; to use ...')` when the framework is missing.\n\n## Decision table\n\n| Need | Use |\n| --- | --- |\n| Flask app | `jinja_partials.register_extensions(app)` |\n| Quart app | `jinja_partials.register_quart_extensions(app, max_workers=4)` |\n| FastAPI app | `jinja_partials.register_fastapi_extensions(app, templates, max_workers=4)` |\n| Starlette app with lifespan-managed pool | `jinja_partials.register_starlette_extensions(templates, app=app, max_workers=4)` |\n| Starlette templates, no app | `jinja_partials.register_starlette_extensions(templates)` (shared module pool) |\n| Plain Jinja2 or unsupported framework | `jinja_partials.register_environment(env, markup=True)` |\n| Declarative environment config | `Environment(extensions=['jinja_partials.PartialsJinjaExtension'])` |\n| Custom render pipeline | `env.globals.update(render_partial=jinja_partials.generate_render_partial(renderer))` |\n| Fragment response for HTMX | return the partial from the route with the framework's normal render call ([recipe](https://mkennedy.codes/docs/jinja-partials/user-guide/quickstart.html#hand-the-same-card-to-htmx)) |\n| Flask context processors inside partials | `register_extensions(app)`, not the extension |\n\n## API\n\n- `render_partial(template_name, renderer=None, markup=True, **data) -&gt; Markup | str`: the primitive. Raises `PartialsException` without a renderer when Flask is absent; raises `TemplateNotFound` for a bad name.\n- `generate_render_partial(renderer, markup=True) -&gt; Callable`: binds `renderer(template_name, **data) -&gt; str`; install the result as the `render_partial` global.\n- `register_extensions(app: Flask) -&gt; None`: Flask; raises `PartialsException` if Flask is missing.\n- `register_quart_extensions(app: Quart, max_workers=4) -&gt; None`: Quart; pool created in `before_serving`, shut down in `after_serving`, stored in `app.extensions['jinja_partials_executor']`.\n- `register_fastapi_extensions(app: FastAPI, templates: Jinja2Templates, max_workers=4) -&gt; None`: wraps the lifespan; pool on `app.state.jinja_partials_executor`; an existing `lifespan=` keeps running.\n- `register_starlette_extensions(templates: Jinja2Templates, app: Starlette | None = None, max_workers=4) -&gt; None`: templates first; `max_workers` applies only with `app`.\n- `register_environment(env: Environment, markup=False) -&gt; None`: plain Jinja2, sync or async; pass `markup=True`.\n- `PartialsJinjaExtension(environment)`: Jinja2 extension; calls `register_environment(environment, markup=True)`.\n- `PartialsException(Exception)`: misconfiguration or missing framework.\n\n## Output\n\nPage template plus partial, and the rendered result:\n\n```html\n{# home/index.html #}            {# shared/partials/card.html #}\n{% for item in items %}          &lt;div class=\"card\"&gt;&lt;h3&gt;{{ item.title }}&lt;/h3&gt;&lt;/div&gt;\n  {{ render_partial('shared/partials/card.html', item=item) }}\n{% endfor %}\n```\n\n```html\n&lt;div class=\"card\"&gt;&lt;h3&gt;Python Basics&lt;/h3&gt;&lt;/div&gt;   &lt;!-- correct: Markup inserted verbatim --&gt;\n&lt;div class=\"card\"&gt;&lt;h3&gt;Python Basics&lt;/h3&gt;&lt;/div&gt;   &lt;!-- escaped text: markup=False on register_environment --&gt;\n```\n\nFix order when something is wrong: confirm the registration call ran once at startup, then the template path, then that every variable the fragment reads was passed, then `markup=True` on the plain Jinja2 path, then the page-level `render_async` rule in async apps.\n\n## Resources\n\n- Documentation: &lt;https://mkennedy.codes/docs/jinja-partials/&gt;\n- Frameworks: &lt;https://mkennedy.codes/docs/jinja-partials/user-guide/frameworks.html&gt;\n- Troubleshooting: &lt;https://mkennedy.codes/docs/jinja-partials/user-guide/troubleshooting.html&gt;\n- How it works: &lt;https://mkennedy.codes/docs/jinja-partials/user-guide/how-it-works.html&gt;\n- API reference: &lt;https://mkennedy.codes/docs/jinja-partials/reference/&gt;\n- llms.txt: &lt;https://mkennedy.codes/docs/jinja-partials/llms.txt&gt;\n- llms-full.txt: &lt;https://mkennedy.codes/docs/jinja-partials/llms-full.txt&gt;\n- Source: &lt;https://github.com/mikeckennedy/jinja_partials&gt;"
   },
   {
-    "objectID": "reference/register_starlette_extensions.html",
-    "href": "reference/register_starlette_extensions.html",
+    "objectID": "reference/register_starlette_extensions.html#parameters",
+    "href": "reference/register_starlette_extensions.html#parameters",
     "title": "register_starlette_extensions()",
-    "section": "",
-    "text": "Register jinja_partials with Starlette templates.\n\n\nUsage\nSource\n\n\nregister_starlette_extensions(templates, app=None, max_workers=4)\n\n\nIf an app is provided, creates a dedicated ThreadPoolExecutor when the app’s lifespan starts and shuts it down when the lifespan exits - even if startup or shutdown raises - so the app can be started and stopped repeatedly; outside lifespan cycles, async renders use a per-registration fallback executor with the same max_workers. Without an app, partials render directly for sync environments, or via a shared module-level executor for async (enable_async=True) environments.\n\n\nParameters\n\n\ntemplates: Jinja2Templates\n\nThe Jinja2Templates instance used for rendering.\n\napp: Optional[Starlette] = None\n\nOptional Starlette application instance for lifecycle management.\n\nmax_workers: int = 4\n\nMaximum number of worker threads for rendering partials. Only used when app is provided. Defaults to 4.\n\n\n\n\n\nRaises\n\n\n PartialsException\n\nIf Starlette is not installed.\n\n\n\n\n\nExample\nWith lifecycle management (note that templates comes first):\nfrom starlette.applications import Starlette\nfrom starlette.templating import Jinja2Templates\nimport jinja_partials\n\ntemplates = Jinja2Templates(directory='templates')\napp = Starlette(routes=[...])\njinja_partials.register_starlette_extensions(templates, app=app)\nWithout lifecycle management (backwards compatible):\njinja_partials.register_starlette_extensions(templates)",
+    "section": "Parameters",
+    "text": "Parameters\n\n\ntemplates: Jinja2Templates\n\nThe Jinja2Templates instance used for rendering.\n\napp: Optional[Starlette] = None\n\nOptional Starlette application instance for lifecycle management.\n\nmax_workers: int = 4\n\nMaximum number of worker threads for rendering partials. Only used when app is provided. Defaults to 4.",
     "crumbs": [
       "API Reference",
       "Framework registration",
@@ -67,11 +67,35 @@
     ]
   },
   {
-    "objectID": "reference/register_fastapi_extensions.html",
-    "href": "reference/register_fastapi_extensions.html",
+    "objectID": "reference/register_starlette_extensions.html#raises",
+    "href": "reference/register_starlette_extensions.html#raises",
+    "title": "register_starlette_extensions()",
+    "section": "Raises",
+    "text": "Raises\n\n\n PartialsException\n\nIf Starlette is not installed.",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_starlette_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/register_starlette_extensions.html#example",
+    "href": "reference/register_starlette_extensions.html#example",
+    "title": "register_starlette_extensions()",
+    "section": "Example",
+    "text": "Example\nWith lifecycle management (note that templates comes first):\nfrom starlette.applications import Starlette\nfrom starlette.templating import Jinja2Templates\nimport jinja_partials\n\ntemplates = Jinja2Templates(directory='templates')\napp = Starlette(routes=[...])\njinja_partials.register_starlette_extensions(templates, app=app)\nWithout lifecycle management (backwards compatible):\njinja_partials.register_starlette_extensions(templates)",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_starlette_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/register_fastapi_extensions.html#parameters",
+    "href": "reference/register_fastapi_extensions.html#parameters",
     "title": "register_fastapi_extensions()",
-    "section": "",
-    "text": "Register jinja_partials with a FastAPI application.\n\n\nUsage\nSource\n\n\nregister_fastapi_extensions(app, templates, max_workers=4)\n\n\nThis creates a dedicated ThreadPoolExecutor for rendering partials in async environments. The executor is created when the app’s lifespan starts and is shut down when the lifespan exits - even if startup or shutdown raises - so the app can be started and stopped repeatedly (e.g. multiple TestClient cycles). Outside a lifespan cycle, partials render directly for sync environments, or via a per-registration fallback executor with the same max_workers for async (enable_async=True) environments.\n\n\nParameters\n\n\napp: FastAPI\n\nThe FastAPI application instance.\n\ntemplates: FastAPIJinja2Templates\n\nThe Jinja2Templates instance used for rendering.\n\nmax_workers: int = 4\n\nMaximum number of worker threads for rendering partials. Defaults to 4.\n\n\n\n\n\nRaises\n\n\n PartialsException\n\nIf FastAPI is not installed.\n\n\n\n\n\nExample\nRegister during app setup:\nfrom fastapi import FastAPI\nfrom fastapi.templating import Jinja2Templates\nimport jinja_partials\n\napp = FastAPI()\ntemplates = Jinja2Templates(directory='templates')\njinja_partials.register_fastapi_extensions(app, templates)",
+    "section": "Parameters",
+    "text": "Parameters\n\n\napp: FastAPI\n\nThe FastAPI application instance.\n\ntemplates: FastAPIJinja2Templates\n\nThe Jinja2Templates instance used for rendering.\n\nmax_workers: int = 4\n\nMaximum number of worker threads for rendering partials. Defaults to 4.",
     "crumbs": [
       "API Reference",
       "Framework registration",
@@ -79,11 +103,35 @@
     ]
   },
   {
-    "objectID": "reference/register_environment.html",
-    "href": "reference/register_environment.html",
+    "objectID": "reference/register_fastapi_extensions.html#raises",
+    "href": "reference/register_fastapi_extensions.html#raises",
+    "title": "register_fastapi_extensions()",
+    "section": "Raises",
+    "text": "Raises\n\n\n PartialsException\n\nIf FastAPI is not installed.",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_fastapi_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/register_fastapi_extensions.html#example",
+    "href": "reference/register_fastapi_extensions.html#example",
+    "title": "register_fastapi_extensions()",
+    "section": "Example",
+    "text": "Example\nRegister during app setup:\nfrom fastapi import FastAPI\nfrom fastapi.templating import Jinja2Templates\nimport jinja_partials\n\napp = FastAPI()\ntemplates = Jinja2Templates(directory='templates')\njinja_partials.register_fastapi_extensions(app, templates)",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_fastapi_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/register_environment.html#parameters",
+    "href": "reference/register_environment.html#parameters",
     "title": "register_environment()",
-    "section": "",
-    "text": "Register jinja_partials with a plain Jinja2 environment.\n\n\nUsage\nSource\n\n\nregister_environment(env, markup=False)\n\n\nUse this for standalone Jinja2 usage or frameworks without dedicated support. Handles both sync and async (enable_async=True) environments.\n\n\nParameters\n\n\nenv: Environment\n\nThe Jinja2 Environment to make render_partial available in.\n\nmarkup: bool = False\n\nWhen True, wrap rendered partials in markupsafe.Markup. Defaults to False, so with autoescaping on, pass markup=True or the fragment is inserted as escaped text.\n\n\n\n\n\nExample\nRegister with a standalone environment:\nfrom jinja2 import Environment, FileSystemLoader\nimport jinja_partials\n\nenv = Environment(loader=FileSystemLoader('templates'), autoescape=True)\njinja_partials.register_environment(env, markup=True)",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nenv: Environment\n\nThe Jinja2 Environment to make render_partial available in.\n\nmarkup: bool = False\n\nWhen True, wrap rendered partials in markupsafe.Markup. Defaults to False, so with autoescaping on, pass markup=True or the fragment is inserted as escaped text.",
     "crumbs": [
       "API Reference",
       "Framework registration",
@@ -91,11 +139,23 @@
     ]
   },
   {
-    "objectID": "reference/generate_render_partial.html",
-    "href": "reference/generate_render_partial.html",
+    "objectID": "reference/register_environment.html#example",
+    "href": "reference/register_environment.html#example",
+    "title": "register_environment()",
+    "section": "Example",
+    "text": "Example\nRegister with a standalone environment:\nfrom jinja2 import Environment, FileSystemLoader\nimport jinja_partials\n\nenv = Environment(loader=FileSystemLoader('templates'), autoescape=True)\njinja_partials.register_environment(env, markup=True)",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_environment"
+    ]
+  },
+  {
+    "objectID": "reference/generate_render_partial.html#parameters",
+    "href": "reference/generate_render_partial.html#parameters",
     "title": "generate_render_partial()",
-    "section": "",
-    "text": "Create a render_partial function bound to a specific renderer.\n\n\nUsage\nSource\n\n\ngenerate_render_partial(renderer: Callable[..., Any], markup: Literal[True] = ...) -&gt; Callable[..., Markup]\ngenerate_render_partial(renderer: Callable[..., Any], markup: Literal[False]) -&gt; Callable[..., str]\ngenerate_render_partial(renderer: Callable[..., Any], markup: bool) -&gt; Callable[..., Union[Markup, str]]\n\n\nParameters\n\n\nrenderer: Callable[…, Any]\n\nCallable that renders a template name plus keyword arguments to a string.\n\nmarkup: bool = True\n\nWhen True (the default), results are wrapped in markupsafe.Markup.\n\n\n\n\n\nReturns\n\n\n Callable[…, Union[Markup, str]]\n\nA callable with the same signature as render_partial that uses the bound renderer.\n\n\n\n\n\nNote\nThe template name reaches renderer exactly as the template wrote it. The built-in renderers hand it to Jinja’s loader, which refuses names that leave the templates folder (.. segments, absolute paths); a custom renderer that loads files some other way must enforce that itself.\n\n\nExample\nInstall a custom renderer as the render_partial global:\ndef renderer(template_name: str, **data) -&gt; str:\n    return env.get_template(template_name).render(**data)\n\nenv.globals.update(render_partial=jinja_partials.generate_render_partial(renderer))",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nrenderer: Callable[…, Any]\n\nCallable that renders a template name plus keyword arguments to a string.\n\nmarkup: bool = True\n\nWhen True (the default), results are wrapped in markupsafe.Markup.",
     "crumbs": [
       "API Reference",
       "Rendering",
@@ -103,23 +163,153 @@
     ]
   },
   {
-    "objectID": "reference/PartialsException.html",
-    "href": "reference/PartialsException.html",
-    "title": "PartialsException",
-    "section": "",
-    "text": "Raised when jinja_partials is misconfigured or a required web framework is not installed.\n\n\nUsage\nSource\n\n\nPartialsException()\n\n\nEvery register_* function raises it when its framework cannot be imported, and render_partial raises it when called with no renderer outside Flask. A template that cannot be found raises jinja2.TemplateNotFound instead.\n\n\nExample\nCatch it to give a clearer startup error:\nimport jinja_partials\n\ntry:\n    jinja_partials.register_quart_extensions(app)\nexcept jinja_partials.PartialsException as e:\n    raise SystemExit(f'jinja_partials setup failed: {e}')",
+    "objectID": "reference/generate_render_partial.html#returns",
+    "href": "reference/generate_render_partial.html#returns",
+    "title": "generate_render_partial()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Callable[…, Union[Markup, str]]\n\nA callable with the same signature as render_partial that uses the bound renderer.",
     "crumbs": [
       "API Reference",
-      "Exceptions",
-      "PartialsException"
+      "Rendering",
+      "generate_render_partial"
     ]
   },
   {
-    "objectID": "license.html",
-    "href": "license.html",
-    "title": "License",
+    "objectID": "reference/generate_render_partial.html#note",
+    "href": "reference/generate_render_partial.html#note",
+    "title": "generate_render_partial()",
+    "section": "Note",
+    "text": "Note\nThe template name reaches renderer exactly as the template wrote it. The built-in renderers hand it to Jinja’s loader, which refuses names that leave the templates folder (.. segments, absolute paths); a custom renderer that loads files some other way must enforce that itself.",
+    "crumbs": [
+      "API Reference",
+      "Rendering",
+      "generate_render_partial"
+    ]
+  },
+  {
+    "objectID": "reference/generate_render_partial.html#example",
+    "href": "reference/generate_render_partial.html#example",
+    "title": "generate_render_partial()",
+    "section": "Example",
+    "text": "Example\nInstall a custom renderer as the render_partial global:\ndef renderer(template_name: str, **data) -&gt; str:\n    return env.get_template(template_name).render(**data)\n\nenv.globals.update(render_partial=jinja_partials.generate_render_partial(renderer))",
+    "crumbs": [
+      "API Reference",
+      "Rendering",
+      "generate_render_partial"
+    ]
+  },
+  {
+    "objectID": "reference/PartialsJinjaExtension.html#note",
+    "href": "reference/PartialsJinjaExtension.html#note",
+    "title": "PartialsJinjaExtension",
+    "section": "Note",
+    "text": "Note\nPartials registered this way render directly through the Jinja2 environment rather than flask.render_template, so Flask context processors and the template_rendered signal do not apply inside partials (g, request, and session remain available because Flask installs them as environment globals). Flask apps that rely on context processors should use register_extensions instead.",
+    "crumbs": [
+      "API Reference",
+      "Jinja2 extension",
+      "PartialsJinjaExtension"
+    ]
+  },
+  {
+    "objectID": "reference/PartialsJinjaExtension.html#parameters",
+    "href": "reference/PartialsJinjaExtension.html#parameters",
+    "title": "PartialsJinjaExtension",
+    "section": "Parameters",
+    "text": "Parameters\n\n\nenvironment: Environment\n\nThe Jinja2 environment the extension is loaded into. Jinja2 passes this automatically when the class is listed in extensions=[…].",
+    "crumbs": [
+      "API Reference",
+      "Jinja2 extension",
+      "PartialsJinjaExtension"
+    ]
+  },
+  {
+    "objectID": "reference/PartialsJinjaExtension.html#example",
+    "href": "reference/PartialsJinjaExtension.html#example",
+    "title": "PartialsJinjaExtension",
+    "section": "Example",
+    "text": "Example\nEnable the extension on a Jinja2 environment:\nfrom jinja2 import Environment, FileSystemLoader\n\nenv = Environment(\n    loader=FileSystemLoader('templates'),\n    extensions=['jinja_partials.PartialsJinjaExtension'],\n)\nhtml = env.get_template('home/index.html').render(videos=videos)",
+    "crumbs": [
+      "API Reference",
+      "Jinja2 extension",
+      "PartialsJinjaExtension"
+    ]
+  },
+  {
+    "objectID": "package-info.html",
+    "href": "package-info.html",
+    "title": "Package Info",
     "section": "",
-    "text": "▶\n    License features — MIT License\n\n\n\n\n\nPermissions\n\nCommercial use\nModification\nDistribution\nPrivate use\n\n\nConditions\n\nLicense and copyright notice\n\n\nLimitations\n\nLiability\nWarranty\n\n\n\n\nMIT License\n\nCopyright (c) 2021 Michael Kennedy\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+    "text": "Package\n\n\nVersion Constraint\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\njinja2\n\n\n—\n\n\n2025-03-05"
+  },
+  {
+    "objectID": "package-info.html#dev",
+    "href": "package-info.html#dev",
+    "title": "Package Info",
+    "section": "dev",
+    "text": "dev\n\n\n\n\nPackage\n\n\nVersion Constraint\n\n\nLast Published\n\n\nPyPI\n\n\n\n\n\n\npytest\n\n\n—\n\n\n2026-10-27"
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Jinja Partials",
+    "section": "",
+    "text": "View on PyPI Tracker Browse source code\n\n\n\nSkills llms.txt llms-full.txt\n\n\n\n\n\n\nMichael Kennedy\n\n\n\nAuthor\n\n  \n\n\n\n\nFull license MIT\n\n\n\nRequires: Python &gt;=3.10 Provides-Extra: dev Package Info"
+  },
+  {
+    "objectID": "index.html#overview",
+    "href": "index.html#overview",
+    "title": "Jinja Partials",
+    "section": "Overview",
+    "text": "Overview\nEvery Jinja2 app of a certain age has a fragment that got copied. A video card, a badge, a table row. It started life on one page, got pasted onto a second, then a third, and by the time the designer asks for a small refresh there are fourteen of them and two have quietly drifted. In Python this never happens, because you would write a function with parameters and call it from everywhere. jinja_partials gives your templates that same move:\n{{ render_partial('shared/partials/video_square.html', video=v) }}\nThat one call renders the fragment file with the data you hand it, and nothing else, and gives back HTML that is safe to drop straight into the page. Fragments nest as deep as the design needs. Every input is visible at the call site. And because a partial is just a template, the same file can render inline inside a page and be served on its own to an HTMX swap."
+  },
+  {
+    "objectID": "index.html#documentation",
+    "href": "index.html#documentation",
+    "title": "Jinja Partials",
+    "section": "Documentation",
+    "text": "Documentation\nThe full documentation is available at mkennedy.codes/docs/jinja-partials. This README is the short version; the user guide tells the whole story:\n\nWhy partials - the fourteenth copy of a video card, and how render_partial differs from include and macro\nInstallation and the Quickstart, which builds that card properly, once, then serves it to HTMX\nFrameworks - Flask, Quart, FastAPI, Starlette, plain Jinja2, the declarative extension, and the one rule async apps must follow\nTroubleshooting - a field guide to every error and wrong output, with the fix for each\nTesting partials, How it works, and the FAQ\nAPI reference\n\nCoding agents can load the agent skill or read llms-full.txt."
+  },
+  {
+    "objectID": "index.html#supported-frameworks",
+    "href": "index.html#supported-frameworks",
+    "title": "Jinja Partials",
+    "section": "Supported Frameworks",
+    "text": "Supported Frameworks\nYour templates never find out which framework is running them. { render_partial(...) } looks the same in a Flask app from 2019 and a FastAPI app you started this morning. The only thing that changes is one registration line at startup:\n\nFlask - register_extensions(app)\nFastAPI - register_fastapi_extensions(app, templates)\nStarlette - register_starlette_extensions(templates, app=app)\nQuart - register_quart_extensions(app)\nAny Jinja2 environment - register_environment(env)\n\nUnder every one of those is the same tiny primitive. The framework helpers only differ in how they find the Jinja environment and, for the async frameworks, how they keep a small render thread pool alive for exactly as long as the app is serving."
+  },
+  {
+    "objectID": "index.html#examples",
+    "href": "index.html#examples",
+    "title": "Jinja Partials",
+    "section": "Examples",
+    "text": "Examples\nThe examples folder holds a runnable app for each framework:\n\nFlask example - the complete video site from this README, with a layout, a listing page, and a small JSON database of videos\nFastAPI example - an enable_async=True environment rendering cards with nested badge partials\nStarlette example - the same cards and badges on Starlette, with lifespan-managed rendering\nQuart example - the async Flask cousin, rendering the same cards through before_serving and after_serving hooks\n\nThe three async examples are deliberately small and nearly identical, so you can diff them and see that the templates are the part that does not change. The screenshot below is the Flask example, and every card on it is one partial file rendered in a loop:\n\n\n\nScreenshot of the Flask example app showing a grid of video cards, each rendered from the same partial"
+  },
+  {
+    "objectID": "index.html#installation",
+    "href": "index.html#installation",
+    "title": "Jinja Partials",
+    "section": "Installation",
+    "text": "Installation\nIt’s just pip install jinja-partials (or uv add jinja-partials) and you’re all set with this pure Python package. The PyPI name has a hyphen and the import has an underscore, import jinja_partials, which is the first and only trap at the door.\nRequires Python 3.10 or newer. On older interpreters pip does not refuse; it quietly hands you the 0.3.0 release, which predates the Quart and FastAPI support and the lifecycle-managed Starlette support described here. If a function on this page is mysteriously missing, check which version you actually got."
+  },
+  {
+    "objectID": "index.html#usage",
+    "href": "index.html#usage",
+    "title": "Jinja Partials",
+    "section": "Usage",
+    "text": "Usage\nRegister jinja_partials with your framework once, where the app is built, before it starts serving. After that the render_partial function is simply there in every template, like url_for. The Frameworks page covers each option in more depth, including the page-level rule for async apps.\n\nFlask\nFlask is the original home of this library and gets the richest behavior. Partials render through flask.render_template, so context processors, g, request, and session all work inside them exactly as they do in a page.\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)\n\n\nFastAPI\nRegistration wraps the app’s lifespan, so the render pool exists for exactly as long as the app is serving. If you already pass a lifespan= to FastAPI, it keeps running and whatever state it yields still reaches your routes.\nfrom fastapi import FastAPI\nfrom fastapi.templating import Jinja2Templates\nimport jinja_partials\n\napp = FastAPI()\ntemplates = Jinja2Templates(directory='templates')\n\njinja_partials.register_fastapi_extensions(app, templates)\n\n\nStarlette\nRead the last line twice: templates comes first and app is a keyword, the reverse of the FastAPI call. Starlette support predates the app-aware version and kept its original first argument. Passing the app is optional but recommended, because that is what ties the render pool to the lifespan.\nfrom starlette.applications import Starlette\nfrom starlette.templating import Jinja2Templates\nimport jinja_partials\n\ntemplates = Jinja2Templates(directory='templates')\napp = Starlette(routes=[...])\n\njinja_partials.register_starlette_extensions(templates, app=app)\n\n\nQuart\nQuart templates are async, and registration adds before_serving and after_serving hooks that create and later shut down the pool that renders partials. Your pages keep using await render_template(...) as they always did.\nfrom quart import Quart\nimport jinja_partials\n\napp = Quart(__name__)\njinja_partials.register_quart_extensions(app)\n\n\nOne rule for async apps\nQuart, FastAPI, and Starlette apps usually build their Jinja environment with enable_async=True. jinja_partials handles the partials inside those templates with no changes on your side. The page that contains them is your job, and there is exactly one rule: in FastAPI and Starlette, render it with await template.render_async(...) and return an HTMLResponse. The tempting templates.TemplateResponse(...) calls the synchronous render(), which tries to start an event loop inside the one already running your request, and Python declines with RuntimeError: asyncio.run() cannot be called from a running event loop. The partials were never the problem; the page was.\nfrom fastapi.responses import HTMLResponse\n\n\n@app.get('/')\nasync def index() -&gt; HTMLResponse:\n    template = templates.get_template('home/index.html')\n    return HTMLResponse(await template.render_async(items=items))\n\n\nDirect Jinja2 Environment\nNo framework, or one the library has not heard of? Register with the environment directly. The markup=True is not decoration: this is the one registration function whose markup defaults to False, and with autoescaping on, the default inserts your fragment as escaped text.\nfrom jinja2 import Environment, FileSystemLoader\nimport jinja_partials\n\nenvironment = Environment(loader=FileSystemLoader('templates'))\njinja_partials.register_environment(environment, markup=True)\n\n\nUsing the Jinja2 Extension (Declarative)\nIf your framework or settings file configures Jinja declaratively, PartialsJinjaExtension performs the same registration from the environment’s extensions list, always with markup enabled.\n\nFor Flask Applications\nWith Flask, add the extension to your app’s Jinja environment:\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\n\n# Declarative registration with Flask\napp.jinja_env.add_extension('jinja_partials.PartialsJinjaExtension')\n\n# Alternative: traditional registration\n# jinja_partials.register_extensions(app)\n\nNote: With the extension approach, partials render directly through the Jinja environment rather than flask.render_template. That means Flask context processors (@app.context_processor) and the template_rendered signal do not apply inside partials (g, request, and session still work, since Flask installs them as environment globals). If your partials depend on context processors, use jinja_partials.register_extensions(app).\n\n\n\nFor Standalone Jinja2 Environments\nFor direct Jinja2 usage (without Flask):\nfrom jinja2 import Environment, FileSystemLoader\n\n# Declarative registration - extension automatically registers render_partial\nenvironment = Environment(\n    loader=FileSystemLoader('tests/test_templates'), extensions=['jinja_partials.PartialsJinjaExtension']\n)\n# render_partial is now available in templates, no additional setup needed!\n\n\nWhen to Use the Extension Approach\nReach for the extension when the environment is configured somewhere you do not control the Python, such as a framework or settings file that takes a list of extension names, or when you are already stacking other Jinja2 extensions and want this one listed beside them. It always enables markup, so your partials come back as Markup objects and autoescaping leaves them alone."
+  },
+  {
+    "objectID": "index.html#template-usage",
+    "href": "index.html#template-usage",
+    "title": "Jinja Partials",
+    "section": "Template Usage",
+    "text": "Template Usage\nHere is the video card from the screenshot, built once. Partials are ordinary templates, so they can live anywhere your loader can see. The convention this project uses is a partials folder under templates/shared:\n├── templates\n│   ├── home\n│   │   ├── index.html\n│   │   └── listing.html\n│   └── shared\n│       ├── _layout.html\n│       └── partials\n│           ├── video_image.html\n│           └── video_square.html\nStart with the smallest piece. The YouTube thumbnail takes a video and an optional list of CSS classes, and it declares that classes is optional by handling its own absence with | default([]):\n&lt;img src=\"https://img.youtube.com/vi/{{ video.id }}/maxresdefault.jpg\"\n     class=\"img img-responsive {{ (classes | default([])) | join(' ') }}\"\n     alt=\"{{ video.title }}\"\n     title=\"{{ video.title }}\"&gt;\nNow the card. It wraps the thumbnail in a link, adds the author and the view count, and it gets the thumbnail by rendering the image partial inside itself. Partials nest; that is half their charm.\n&lt;div&gt;\n    &lt;a href=\"https://www.youtube.com/watch?v={{ video.id }}\" target=\"_blank\"&gt;\n        {{ render_partial('shared/partials/video_image.html', video=video) }}\n    &lt;/a&gt;\n    &lt;a href=\"https://www.youtube.com/watch?v={{ video.id }}\" target=\"_blank\"\n       class=\"author\"&gt;{{ video.author }}&lt;/a&gt;\n    &lt;div class=\"views\"&gt;{{ \"{:,}\".format(video.views) }} views&lt;/div&gt;\n&lt;/div&gt;\nThat is render_partial() in the wild. It takes the path of the fragment relative to the templates folder, extension included, and whatever data the fragment needs as keyword arguments.\nFinally the page, which turns a list of videos into a grid of cards:\n{% for v in videos %}\n\n    &lt;div class=\"col-md-3 video\"&gt;\n        {{ render_partial('shared/partials/video_square.html', video=v) }}\n    &lt;/div&gt;\n\n{% endfor %}\nThe page calls the loop variable v. The card calls it video. That renaming at the boundary is not a workaround; it is the whole idea. The fragment names what it needs, and each caller maps its own data onto those names. The listing page, the search results, and the email digest can all call this one file with whatever they happen to have, and the fragment can never quietly depend on a page variable it was not given.\nIf a fragment shows up on the page as escaped text, or you hit PartialsException, TemplateNotFound, or an asyncio.run() error in an async app, the Troubleshooting page starts from what you see on the screen and works back to the fix."
+  },
+  {
+    "objectID": "index.html#why-not-just-use-include-or-macro-from-jinja",
+    "href": "index.html#why-not-just-use-include-or-macro-from-jinja",
+    "title": "Jinja Partials",
+    "section": "Why not just use include or macro from Jinja?",
+    "text": "Why not just use include or macro from Jinja?\nBecause both are nearly right, which is exactly why they frustrate. {% include %} hands the fragment the entire page context, so nothing at the call site tells you what it reads. {% macro %} has proper parameters but must be imported into every page and is not a file you can render on its own, so it cannot answer an HTMX request by itself. Why partials tells the story, and the original debate is on issue #1."
   },
   {
     "objectID": "changelog.html",
@@ -185,92 +375,22 @@
     "text": "🏗️ Infrastructure\n\nNo infrastructure improvements or changes were made in this release."
   },
   {
-    "objectID": "index.html",
-    "href": "index.html",
-    "title": "Jinja Partials",
+    "objectID": "license.html",
+    "href": "license.html",
+    "title": "License",
     "section": "",
-    "text": "View on PyPI Tracker Source\n\n\n\nSkills llms.txt llms-full.txt\n\n\n\n\n\n\nMichael Kennedy\n\n\n\nAuthor\n\n  \n\n\n\n\nFull license MIT\n\n\n\nRequires: Python &gt;=3.10 Provides-Extra: dev Package Info"
+    "text": "▶\n    License features — MIT License\n\n\n\n\n\nPermissions\n\nCommercial use\nModification\nDistribution\nPrivate use\n\n\nConditions\n\nLicense and copyright notice\n\n\nLimitations\n\nLiability\nWarranty\n\n\n\n\nMIT License\n\nCopyright (c) 2021 Michael Kennedy\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
   },
   {
-    "objectID": "index.html#overview",
-    "href": "index.html#overview",
-    "title": "Jinja Partials",
-    "section": "Overview",
-    "text": "Overview\nEvery Jinja2 app of a certain age has a fragment that got copied. A video card, a badge, a table row. It started life on one page, got pasted onto a second, then a third, and by the time the designer asks for a small refresh there are fourteen of them and two have quietly drifted. In Python this never happens, because you would write a function with parameters and call it from everywhere. jinja_partials gives your templates that same move:\n{{ render_partial('shared/partials/video_square.html', video=v) }}\nThat one call renders the fragment file with the data you hand it, and nothing else, and gives back HTML that is safe to drop straight into the page. Fragments nest as deep as the design needs. Every input is visible at the call site. And because a partial is just a template, the same file can render inline inside a page and be served on its own to an HTMX swap."
-  },
-  {
-    "objectID": "index.html#documentation",
-    "href": "index.html#documentation",
-    "title": "Jinja Partials",
-    "section": "Documentation",
-    "text": "Documentation\nThe full documentation is available at mkennedy.codes/docs/jinja-partials. This README is the short version; the user guide tells the whole story:\n\nWhy partials - the fourteenth copy of a video card, and how render_partial differs from include and macro\nInstallation and the Quickstart, which builds that card properly, once, then serves it to HTMX\nFrameworks - Flask, Quart, FastAPI, Starlette, plain Jinja2, the declarative extension, and the one rule async apps must follow\nTroubleshooting - a field guide to every error and wrong output, with the fix for each\nTesting partials, How it works, and the FAQ\nAPI reference\n\nCoding agents can load the agent skill or read llms-full.txt."
-  },
-  {
-    "objectID": "index.html#supported-frameworks",
-    "href": "index.html#supported-frameworks",
-    "title": "Jinja Partials",
-    "section": "Supported Frameworks",
-    "text": "Supported Frameworks\nYour templates never find out which framework is running them. { render_partial(...) } looks the same in a Flask app from 2019 and a FastAPI app you started this morning. The only thing that changes is one registration line at startup:\n\nFlask - register_extensions(app)\nFastAPI - register_fastapi_extensions(app, templates)\nStarlette - register_starlette_extensions(templates, app=app)\nQuart - register_quart_extensions(app)\nAny Jinja2 environment - register_environment(env)\n\nUnder every one of those is the same tiny primitive. The framework helpers only differ in how they find the Jinja environment and, for the async frameworks, how they keep a small render thread pool alive for exactly as long as the app is serving."
-  },
-  {
-    "objectID": "index.html#examples",
-    "href": "index.html#examples",
-    "title": "Jinja Partials",
-    "section": "Examples",
-    "text": "Examples\nThe examples folder holds a runnable app for each framework:\n\nFlask example - the complete video site from this README, with a layout, a listing page, and a small JSON database of videos\nFastAPI example - an enable_async=True environment rendering cards with nested badge partials\nStarlette example - the same cards and badges on Starlette, with lifespan-managed rendering\nQuart example - the async Flask cousin, rendering the same cards through before_serving and after_serving hooks\n\nThe three async examples are deliberately small and nearly identical, so you can diff them and see that the templates are the part that does not change. The screenshot below is the Flask example, and every card on it is one partial file rendered in a loop:\n\n\n\nScreenshot of the Flask example app showing a grid of video cards, each rendered from the same partial"
-  },
-  {
-    "objectID": "index.html#installation",
-    "href": "index.html#installation",
-    "title": "Jinja Partials",
-    "section": "Installation",
-    "text": "Installation\nIt’s just pip install jinja-partials (or uv add jinja-partials) and you’re all set with this pure Python package. The PyPI name has a hyphen and the import has an underscore, import jinja_partials, which is the first and only trap at the door.\nRequires Python 3.10 or newer. On older interpreters pip does not refuse; it quietly hands you the 0.3.0 release, which predates the Quart and FastAPI support and the lifecycle-managed Starlette support described here. If a function on this page is mysteriously missing, check which version you actually got."
-  },
-  {
-    "objectID": "index.html#usage",
-    "href": "index.html#usage",
-    "title": "Jinja Partials",
-    "section": "Usage",
-    "text": "Usage\nRegister jinja_partials with your framework once, where the app is built, before it starts serving. After that the render_partial function is simply there in every template, like url_for. The Frameworks page covers each option in more depth, including the page-level rule for async apps.\n\nFlask\nFlask is the original home of this library and gets the richest behavior. Partials render through flask.render_template, so context processors, g, request, and session all work inside them exactly as they do in a page.\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)\n\n\nFastAPI\nRegistration wraps the app’s lifespan, so the render pool exists for exactly as long as the app is serving. If you already pass a lifespan= to FastAPI, it keeps running and whatever state it yields still reaches your routes.\nfrom fastapi import FastAPI\nfrom fastapi.templating import Jinja2Templates\nimport jinja_partials\n\napp = FastAPI()\ntemplates = Jinja2Templates(directory='templates')\n\njinja_partials.register_fastapi_extensions(app, templates)\n\n\nStarlette\nRead the last line twice: templates comes first and app is a keyword, the reverse of the FastAPI call. Starlette support predates the app-aware version and kept its original first argument. Passing the app is optional but recommended, because that is what ties the render pool to the lifespan.\nfrom starlette.applications import Starlette\nfrom starlette.templating import Jinja2Templates\nimport jinja_partials\n\ntemplates = Jinja2Templates(directory='templates')\napp = Starlette(routes=[...])\n\njinja_partials.register_starlette_extensions(templates, app=app)\n\n\nQuart\nQuart templates are async, and registration adds before_serving and after_serving hooks that create and later shut down the pool that renders partials. Your pages keep using await render_template(...) as they always did.\nfrom quart import Quart\nimport jinja_partials\n\napp = Quart(__name__)\njinja_partials.register_quart_extensions(app)\n\n\nOne rule for async apps\nQuart, FastAPI, and Starlette apps usually build their Jinja environment with enable_async=True. jinja_partials handles the partials inside those templates with no changes on your side. The page that contains them is your job, and there is exactly one rule: in FastAPI and Starlette, render it with await template.render_async(...) and return an HTMLResponse. The tempting templates.TemplateResponse(...) calls the synchronous render(), which tries to start an event loop inside the one already running your request, and Python declines with RuntimeError: asyncio.run() cannot be called from a running event loop. The partials were never the problem; the page was.\nfrom fastapi.responses import HTMLResponse\n\n\n@app.get('/')\nasync def index() -&gt; HTMLResponse:\n    template = templates.get_template('home/index.html')\n    return HTMLResponse(await template.render_async(items=items))\n\n\nDirect Jinja2 Environment\nNo framework, or one the library has not heard of? Register with the environment directly. The markup=True is not decoration: this is the one registration function whose markup defaults to False, and with autoescaping on, the default inserts your fragment as escaped text.\nfrom jinja2 import Environment, FileSystemLoader\nimport jinja_partials\n\nenvironment = Environment(loader=FileSystemLoader('templates'))\njinja_partials.register_environment(environment, markup=True)\n\n\nUsing the Jinja2 Extension (Declarative)\nIf your framework or settings file configures Jinja declaratively, PartialsJinjaExtension performs the same registration from the environment’s extensions list, always with markup enabled.\n\nFor Flask Applications\nWith Flask, add the extension to your app’s Jinja environment:\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\n\n# Declarative registration with Flask\napp.jinja_env.add_extension('jinja_partials.PartialsJinjaExtension')\n\n# Alternative: traditional registration\n# jinja_partials.register_extensions(app)\n\nNote: With the extension approach, partials render directly through the Jinja environment rather than flask.render_template. That means Flask context processors (@app.context_processor) and the template_rendered signal do not apply inside partials (g, request, and session still work, since Flask installs them as environment globals). If your partials depend on context processors, use jinja_partials.register_extensions(app).\n\n\n\nFor Standalone Jinja2 Environments\nFor direct Jinja2 usage (without Flask):\nfrom jinja2 import Environment, FileSystemLoader\n\n# Declarative registration - extension automatically registers render_partial\nenvironment = Environment(\n    loader=FileSystemLoader('tests/test_templates'), extensions=['jinja_partials.PartialsJinjaExtension']\n)\n# render_partial is now available in templates, no additional setup needed!\n\n\nWhen to Use the Extension Approach\nReach for the extension when the environment is configured somewhere you do not control the Python, such as a framework or settings file that takes a list of extension names, or when you are already stacking other Jinja2 extensions and want this one listed beside them. It always enables markup, so your partials come back as Markup objects and autoescaping leaves them alone."
-  },
-  {
-    "objectID": "index.html#template-usage",
-    "href": "index.html#template-usage",
-    "title": "Jinja Partials",
-    "section": "Template Usage",
-    "text": "Template Usage\nHere is the video card from the screenshot, built once. Partials are ordinary templates, so they can live anywhere your loader can see. The convention this project uses is a partials folder under templates/shared:\n├── templates\n│   ├── home\n│   │   ├── index.html\n│   │   └── listing.html\n│   └── shared\n│       ├── _layout.html\n│       └── partials\n│           ├── video_image.html\n│           └── video_square.html\nStart with the smallest piece. The YouTube thumbnail takes a video and an optional list of CSS classes, and it declares that classes is optional by handling its own absence with | default([]):\n&lt;img src=\"https://img.youtube.com/vi/{{ video.id }}/maxresdefault.jpg\"\n     class=\"img img-responsive {{ (classes | default([])) | join(' ') }}\"\n     alt=\"{{ video.title }}\"\n     title=\"{{ video.title }}\"&gt;\nNow the card. It wraps the thumbnail in a link, adds the author and the view count, and it gets the thumbnail by rendering the image partial inside itself. Partials nest; that is half their charm.\n&lt;div&gt;\n    &lt;a href=\"https://www.youtube.com/watch?v={{ video.id }}\" target=\"_blank\"&gt;\n        {{ render_partial('shared/partials/video_image.html', video=video) }}\n    &lt;/a&gt;\n    &lt;a href=\"https://www.youtube.com/watch?v={{ video.id }}\" target=\"_blank\"\n       class=\"author\"&gt;{{ video.author }}&lt;/a&gt;\n    &lt;div class=\"views\"&gt;{{ \"{:,}\".format(video.views) }} views&lt;/div&gt;\n&lt;/div&gt;\nThat is render_partial() in the wild. It takes the path of the fragment relative to the templates folder, extension included, and whatever data the fragment needs as keyword arguments.\nFinally the page, which turns a list of videos into a grid of cards:\n{% for v in videos %}\n\n    &lt;div class=\"col-md-3 video\"&gt;\n        {{ render_partial('shared/partials/video_square.html', video=v) }}\n    &lt;/div&gt;\n\n{% endfor %}\nThe page calls the loop variable v. The card calls it video. That renaming at the boundary is not a workaround; it is the whole idea. The fragment names what it needs, and each caller maps its own data onto those names. The listing page, the search results, and the email digest can all call this one file with whatever they happen to have, and the fragment can never quietly depend on a page variable it was not given.\nIf a fragment shows up on the page as escaped text, or you hit PartialsException, TemplateNotFound, or an asyncio.run() error in an async app, the Troubleshooting page starts from what you see on the screen and works back to the fix."
-  },
-  {
-    "objectID": "index.html#why-not-just-use-include-or-macro-from-jinja",
-    "href": "index.html#why-not-just-use-include-or-macro-from-jinja",
-    "title": "Jinja Partials",
-    "section": "Why not just use include or macro from Jinja?",
-    "text": "Why not just use include or macro from Jinja?\nBecause both are nearly right, which is exactly why they frustrate. {% include %} hands the fragment the entire page context, so nothing at the call site tells you what it reads. {% macro %} has proper parameters but must be imported into every page and is not a file you can render on its own, so it cannot answer an HTMX request by itself. Why partials tells the story, and the original debate is on issue #1."
-  },
-  {
-    "objectID": "package-info.html",
-    "href": "package-info.html",
-    "title": "Package Info",
-    "section": "",
-    "text": "Package\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\njinja2\n—\n2025-03-05"
-  },
-  {
-    "objectID": "package-info.html#dev",
-    "href": "package-info.html#dev",
-    "title": "Package Info",
-    "section": "dev",
-    "text": "dev\n\n\n\nPackage\nVersion Constraint\nLast Published\nPyPI\n\n\n\n\npytest\n—\n2026-10-27\n\n\n\ngreat-docs\n—\n2026-08-13"
-  },
-  {
-    "objectID": "reference/PartialsJinjaExtension.html",
-    "href": "reference/PartialsJinjaExtension.html",
-    "title": "PartialsJinjaExtension",
-    "section": "",
-    "text": "Jinja2 extension that automatically registers render_partial functionality.\n\n\nUsage\nSource\n\n\nPartialsJinjaExtension(environment)\n\n\nThe extension automatically makes render_partial available as a global function in templates. By default, markup is enabled.\n\n\nNote\nPartials registered this way render directly through the Jinja2 environment rather than flask.render_template, so Flask context processors and the template_rendered signal do not apply inside partials (g, request, and session remain available because Flask installs them as environment globals). Flask apps that rely on context processors should use register_extensions instead.\n\n\nParameters\n\n\nenvironment: Environment\n\nThe Jinja2 environment the extension is loaded into. Jinja2 passes this automatically when the class is listed in extensions=[…].\n\n\n\n\n\nExample\nEnable the extension on a Jinja2 environment:\nfrom jinja2 import Environment, FileSystemLoader\n\nenv = Environment(\n    loader=FileSystemLoader('templates'),\n    extensions=['jinja_partials.PartialsJinjaExtension'],\n)\nhtml = env.get_template('home/index.html').render(videos=videos)",
+    "objectID": "reference/PartialsException.html#example",
+    "href": "reference/PartialsException.html#example",
+    "title": "PartialsException",
+    "section": "Example",
+    "text": "Example\nCatch it to give a clearer startup error:\nimport jinja_partials\n\ntry:\n    jinja_partials.register_quart_extensions(app)\nexcept jinja_partials.PartialsException as e:\n    raise SystemExit(f'jinja_partials setup failed: {e}')",
     "crumbs": [
       "API Reference",
-      "Jinja2 extension",
-      "PartialsJinjaExtension"
+      "Exceptions",
+      "PartialsException"
     ]
   },
   {
@@ -278,18 +398,62 @@
     "href": "reference/index.html",
     "title": "API Reference",
     "section": "",
-    "text": "Public API for jinja_partials: framework registration, partial rendering, and the Jinja2 extension.\n\n\nFramework registration\n\nRegister render_partial with your web framework once at app startup.\n\n\nregister_extensions()\n\nRegister jinja_partials with a Flask application.\n\nregister_fastapi_extensions()\n\nRegister jinja_partials with a FastAPI application.\n\nregister_starlette_extensions()\n\nRegister jinja_partials with Starlette templates.\n\nregister_quart_extensions()\n\nRegister jinja_partials with a Quart application.\n\nregister_environment()\n\nRegister jinja_partials with a plain Jinja2 environment.\n\n\n\n\nRendering\n\nRender partial templates directly or build framework-specific renderers.\n\n\nrender_partial()\n\nRender a partial template and return the resulting HTML fragment.\n\ngenerate_render_partial()\n\nCreate a render_partial function bound to a specific renderer.\n\n\n\n\nJinja2 extension\n\nDeclarative registration via the Jinja2 extension mechanism.\n\n\nPartialsJinjaExtension\n\nJinja2 extension that automatically registers render_partial functionality.\n\n\n\n\nExceptions\n\nErrors raised by jinja_partials.\n\n\nPartialsException\n\nRaised when jinja_partials is misconfigured or a required web framework is not installed.",
+    "text": "Public API for jinja_partials: framework registration, partial rendering, and the Jinja2 extension.",
     "crumbs": [
       "API Reference",
       "API Index"
     ]
   },
   {
-    "objectID": "reference/register_extensions.html",
-    "href": "reference/register_extensions.html",
+    "objectID": "reference/index.html#framework-registration",
+    "href": "reference/index.html#framework-registration",
+    "title": "API Reference",
+    "section": "Framework registration",
+    "text": "Framework registration\n\nRegister render_partial with your web framework once at app startup.\n\n\nregister_extensions()\n\nRegister jinja_partials with a Flask application.\n\nregister_fastapi_extensions()\n\nRegister jinja_partials with a FastAPI application.\n\nregister_starlette_extensions()\n\nRegister jinja_partials with Starlette templates.\n\nregister_quart_extensions()\n\nRegister jinja_partials with a Quart application.\n\nregister_environment()\n\nRegister jinja_partials with a plain Jinja2 environment.",
+    "crumbs": [
+      "API Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#rendering",
+    "href": "reference/index.html#rendering",
+    "title": "API Reference",
+    "section": "Rendering",
+    "text": "Rendering\n\nRender partial templates directly or build framework-specific renderers.\n\n\nrender_partial()\n\nRender a partial template and return the resulting HTML fragment.\n\ngenerate_render_partial()\n\nCreate a render_partial function bound to a specific renderer.",
+    "crumbs": [
+      "API Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#jinja2-extension",
+    "href": "reference/index.html#jinja2-extension",
+    "title": "API Reference",
+    "section": "Jinja2 extension",
+    "text": "Jinja2 extension\n\nDeclarative registration via the Jinja2 extension mechanism.\n\n\nPartialsJinjaExtension\n\nJinja2 extension that automatically registers render_partial functionality.",
+    "crumbs": [
+      "API Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/index.html#exceptions",
+    "href": "reference/index.html#exceptions",
+    "title": "API Reference",
+    "section": "Exceptions",
+    "text": "Exceptions\n\nErrors raised by jinja_partials.\n\n\nPartialsException\n\nRaised when jinja_partials is misconfigured or a required web framework is not installed.",
+    "crumbs": [
+      "API Reference",
+      "API Index"
+    ]
+  },
+  {
+    "objectID": "reference/register_extensions.html#parameters",
+    "href": "reference/register_extensions.html#parameters",
     "title": "register_extensions()",
-    "section": "",
-    "text": "Register jinja_partials with a Flask application.\n\n\nUsage\nSource\n\n\nregister_extensions(app)\n\n\nMakes render_partial available as a global function in the app’s Jinja templates, rendering with flask.render_template.\n\n\nParameters\n\n\napp: Flask\n\nThe Flask application instance.\n\n\n\n\n\nRaises\n\n\n PartialsException\n\nIf Flask is not installed.\n\n\n\n\n\nExample\nRegister once at startup:\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)",
+    "section": "Parameters",
+    "text": "Parameters\n\n\napp: Flask\n\nThe Flask application instance.",
     "crumbs": [
       "API Reference",
       "Framework registration",
@@ -297,11 +461,35 @@
     ]
   },
   {
-    "objectID": "reference/register_quart_extensions.html",
-    "href": "reference/register_quart_extensions.html",
+    "objectID": "reference/register_extensions.html#raises",
+    "href": "reference/register_extensions.html#raises",
+    "title": "register_extensions()",
+    "section": "Raises",
+    "text": "Raises\n\n\n PartialsException\n\nIf Flask is not installed.",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/register_extensions.html#example",
+    "href": "reference/register_extensions.html#example",
+    "title": "register_extensions()",
+    "section": "Example",
+    "text": "Example\nRegister once at startup:\nimport flask\nimport jinja_partials\n\napp = flask.Flask(__name__)\njinja_partials.register_extensions(app)",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/register_quart_extensions.html#parameters",
+    "href": "reference/register_quart_extensions.html#parameters",
     "title": "register_quart_extensions()",
-    "section": "",
-    "text": "Register jinja_partials with a Quart application.\n\n\nUsage\nSource\n\n\nregister_quart_extensions(app, max_workers=4)\n\n\nThis creates a dedicated ThreadPoolExecutor for rendering partials in async environments. The executor is created when the app starts serving and shut down when it stops, so the app can be started and stopped repeatedly (an executor left behind by a failed startup is replaced on the next start). Outside a serving cycle, partials render via a per-registration fallback executor with the same max_workers.\n\n\nParameters\n\n\napp: Quart\n\nThe Quart application instance.\n\nmax_workers: int = 4\n\nMaximum number of worker threads for rendering partials. Defaults to 4.\n\n\n\n\n\nRaises\n\n\n PartialsException\n\nIf Quart is not installed.\n\n\n\n\n\nExample\nRegister once at startup:\nfrom quart import Quart\nimport jinja_partials\n\napp = Quart(__name__)\njinja_partials.register_quart_extensions(app)",
+    "section": "Parameters",
+    "text": "Parameters\n\n\napp: Quart\n\nThe Quart application instance.\n\nmax_workers: int = 4\n\nMaximum number of worker threads for rendering partials. Defaults to 4.",
     "crumbs": [
       "API Reference",
       "Framework registration",
@@ -309,11 +497,71 @@
     ]
   },
   {
-    "objectID": "reference/render_partial.html",
-    "href": "reference/render_partial.html",
+    "objectID": "reference/register_quart_extensions.html#raises",
+    "href": "reference/register_quart_extensions.html#raises",
+    "title": "register_quart_extensions()",
+    "section": "Raises",
+    "text": "Raises\n\n\n PartialsException\n\nIf Quart is not installed.",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_quart_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/register_quart_extensions.html#example",
+    "href": "reference/register_quart_extensions.html#example",
+    "title": "register_quart_extensions()",
+    "section": "Example",
+    "text": "Example\nRegister once at startup:\nfrom quart import Quart\nimport jinja_partials\n\napp = Quart(__name__)\njinja_partials.register_quart_extensions(app)",
+    "crumbs": [
+      "API Reference",
+      "Framework registration",
+      "register_quart_extensions"
+    ]
+  },
+  {
+    "objectID": "reference/render_partial.html#parameters",
+    "href": "reference/render_partial.html#parameters",
     "title": "render_partial()",
-    "section": "",
-    "text": "Render a partial template and return the resulting HTML fragment.\n\n\nUsage\nSource\n\n\nrender_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: Literal[True] = ..., data: Any = {}) -&gt; Markup\nrender_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: Literal[False], data: Any = {}) -&gt; str\nrender_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: bool = ..., data: Any = {}) -&gt; Union[Markup, str]\n\n\nParameters\n\n\ntemplate_name: str\n\nPath of the template within the templates folder, e.g. shared/partials/video_image.html. Names that leave the folder raise jinja2.TemplateNotFound; map any request-supplied value to a name you wrote rather than building the path from it.\n\nrenderer: Optional[Callable[…, Any]] = None\n\nCallable that renders the template with the given keyword arguments. Defaults to flask.render_template when Flask is installed.\n\nmarkup: bool = True\n\nWhen True (the default), wrap the result in markupsafe.Markup so it is not re-escaped when inserted into another template.\n\n**data: Any\n\nModel data passed to the template as keyword arguments.\n\n\n\n\n\nReturns\n\n\n Union[Markup, str]\n\nThe rendered fragment as Markup, or str when markup=False.\n\n\n\n\n\nRaises\n\n\n PartialsException\n\nIf no renderer is specified and Flask is not installed.\n\n\n\n\n\nExample\nInside a template, after any register_* call:\n{{ render_partial('shared/partials/video_square.html', video=v) }}\nFrom Python in a Flask request context, for example in a test:\nhtml = jinja_partials.render_partial('shared/partials/video_square.html', video=video)",
+    "section": "Parameters",
+    "text": "Parameters\n\n\ntemplate_name: str\n\nPath of the template within the templates folder, e.g. shared/partials/video_image.html. Names that leave the folder raise jinja2.TemplateNotFound; map any request-supplied value to a name you wrote rather than building the path from it.\n\nrenderer: Optional[Callable[…, Any]] = None\n\nCallable that renders the template with the given keyword arguments. Defaults to flask.render_template when Flask is installed.\n\nmarkup: bool = True\n\nWhen True (the default), wrap the result in markupsafe.Markup so it is not re-escaped when inserted into another template.\n\n**data: Any\n\nModel data passed to the template as keyword arguments.",
+    "crumbs": [
+      "API Reference",
+      "Rendering",
+      "render_partial"
+    ]
+  },
+  {
+    "objectID": "reference/render_partial.html#returns",
+    "href": "reference/render_partial.html#returns",
+    "title": "render_partial()",
+    "section": "Returns",
+    "text": "Returns\n\n\n Union[Markup, str]\n\nThe rendered fragment as Markup, or str when markup=False.",
+    "crumbs": [
+      "API Reference",
+      "Rendering",
+      "render_partial"
+    ]
+  },
+  {
+    "objectID": "reference/render_partial.html#raises",
+    "href": "reference/render_partial.html#raises",
+    "title": "render_partial()",
+    "section": "Raises",
+    "text": "Raises\n\n\n PartialsException\n\nIf no renderer is specified and Flask is not installed.",
+    "crumbs": [
+      "API Reference",
+      "Rendering",
+      "render_partial"
+    ]
+  },
+  {
+    "objectID": "reference/render_partial.html#example",
+    "href": "reference/render_partial.html#example",
+    "title": "render_partial()",
+    "section": "Example",
+    "text": "Example\nInside a template, after any register_* call:\n{{ render_partial('shared/partials/video_square.html', video=v) }}\nFrom Python in a Flask request context, for example in a test:\nhtml = jinja_partials.render_partial('shared/partials/video_square.html', video=video)",
     "crumbs": [
       "API Reference",
       "Rendering",

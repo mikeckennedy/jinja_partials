@@ -1,22 +1,33 @@
-## render_partial()
-
+# render_partial()
 
 Render a partial template and return the resulting HTML fragment.
 
-
 Usage
 
+[Source](https://github.com/mikeckennedy/jinja_partials/blob/main/jinja_partials/__init__.py#L189-L236)
+
 ``` python
-render_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: Literal[True] = ..., **data: Any) -> Markup
- 
-render_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: Literal[False], **data: Any) -> str
- 
-render_partial(template_name: str, renderer: Optional[Callable[..., Any]] = ..., markup: bool = ..., **data: Any) -> Union[Markup, str]
+render_partial(
+    template_name: str,
+    renderer: Optional[Callable[..., Any]] = ...,
+    markup: Literal[True] = ...,
+    **data: Any,
+) -> Markup
+render_partial(
+    template_name: str,
+    renderer: Optional[Callable[..., Any]] = ...,
+    markup: Literal[False],
+    **data: Any,
+) -> str
+render_partial(
+    template_name: str,
+    renderer: Optional[Callable[..., Any]] = ...,
+    markup: bool = ...,
+    **data: Any,
+) -> Union[Markup, str]
 ```
 
-
 ## Parameters
-
 
 `template_name: str`  
 Path of the template within the templates folder, e.g. `shared/partials/video_image.html`. Names that leave the folder raise `jinja2.TemplateNotFound`; map any request-supplied value to a name you wrote rather than building the path from it.
@@ -30,20 +41,15 @@ When True (the default), wrap the result in markupsafe.Markup so it is not re-es
 `**data: Any`  
 Model data passed to the template as keyword arguments.
 
-
 ## Returns
-
 
 `Union[Markup, str]`  
 The rendered fragment as Markup, or str when markup=False.
 
-
 ## Raises
-
 
 `PartialsException`  
 If no renderer is specified and Flask is not installed.
-
 
 ## Example
 

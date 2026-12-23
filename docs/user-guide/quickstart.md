@@ -2,8 +2,7 @@
 
 Remember the fourteen video cards from [Why partials](why-partials.md)? This page builds one, properly, with Flask, and then serves that same card to HTMX for free. Every other framework differs only in the registration line, and [Frameworks](frameworks.md) has those. Four files and a few minutes.
 
-
-# 1. Register once at startup
+## 1. Register once at startup
 
 ``` python
 # app.py
@@ -21,8 +20,7 @@ def index():
 
 That one line installs [render_partial](../reference/render_partial.md#jinja_partials.render_partial) as a global in the app's Jinja environment. Do it where the app is built, before it starts serving, and do it once. There is no need to import anything in your templates; the function is simply there, like `url_for`.
 
-
-# 2. Give the partials a home
+## 2. Give the partials a home
 
 Partials are ordinary templates, so they can live anywhere your loader can see. The convention this project uses, and the one the examples follow, is a `partials` folder under `templates/shared`:
 
@@ -39,8 +37,7 @@ templates/
 
 When you call [render_partial](../reference/render_partial.md#jinja_partials.render_partial), the name you pass is the path relative to the templates root, forward slashes and file extension included, exactly as you would write it for `render_template`. Nothing clever, which is the point.
 
-
-# 3. Write the partials, smallest first
+## 3. Write the partials, smallest first
 
 The innermost fragment is the YouTube thumbnail. It takes a `video` and an optional list of CSS classes:
 
@@ -58,15 +55,17 @@ Now the card. It wraps the thumbnail in a link, adds the author and the view cou
 
 ``` html
 <!-- templates/shared/partials/video_square.html -->
-
-    [{{ render_partial('shared/partials/video_image.html', video=video) }}](https://www.youtube.com/watch?v={{ video.id }})
-    [{{ video.author }}](https://www.youtube.com/watch?v={{ video.id }})
+<div>
+    <a href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank">
+        {{ render_partial('shared/partials/video_image.html', video=video) }}
+    </a>
+    <a href="https://www.youtube.com/watch?v={{ video.id }}" target="_blank"
+       class="author">{{ video.author }}</a>
     <div class="views">{{ "{:,}".format(video.views) }} views</div>
-
+</div>
 ```
 
-
-# 4. Call it from a page
+## 4. Call it from a page
 
 ``` html
 <!-- templates/home/index.html -->
@@ -82,27 +81,25 @@ Now the card. It wraps the thumbnail in a link, adds the author and the view cou
 
 The page calls the loop variable `v`. The card calls it `video`. That renaming at the boundary is not a workaround; it is how partials are meant to be used. The fragment names what it needs, and each caller maps its own data onto those names. The listing page, the search results, and the email digest can all call this one file with whatever they happen to have.
 
-
-# 5. What you should see
+## 5. What you should see
 
 Run the app and open the page. Each video renders as a card like this, with the thumbnail inlined where the nested [render_partial](../reference/render_partial.md#jinja_partials.render_partial) call used to be:
 
 ``` html
-
+<div class="col-md-3 video">
     <div>
         <a href="https://www.youtube.com/watch?v=abc123" target="_blank">
             <img src="https://img.youtube.com/vi/abc123/maxresdefault.jpg" class="img img-responsive " alt="Intro to Flask" title="Intro to Flask">
         </a>
-        [Talk Python](https://www.youtube.com/watch?v=abc123)
+        <a href="https://www.youtube.com/watch?v=abc123" target="_blank" class="author">Talk Python</a>
         <div class="views">12,500 views</div>
     </div>
-
+</div>
 ```
 
 If instead the page shows you the HTML itself as text, angle brackets and all, the fragment was inserted as an escaped string rather than as markup. On Flask that does not happen, but on the plain Jinja2 path it is the single most common surprise, and [Troubleshooting](troubleshooting.md) has the one-word fix along with every other error you are likely to meet.
 
-
-# 6. Hand the same card to HTMX
+## 6. Hand the same card to HTMX
 
 Here is the payoff for building the card as a file rather than a macro. The view counts on the home page go stale the moment the page loads, and the product manager would like them to tick along without a refresh. With HTMX, each card asks the server for a fresh copy of itself every thirty seconds:
 

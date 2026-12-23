@@ -43,7 +43,6 @@ version = "0.4.0"
 [project.optional-dependencies]
 dev = [
     "pytest",
-    "great-docs",
 ]
 
 
@@ -75,10 +74,8 @@ exclude = [
     "/examples",
     "/docs",
     "/scripts",
-    "/great-docs.yml",
+    "/docs-source",
     "/readme_resources",
-    "/user_guide",
-    "/skills",
     "/CLAUDE.md",
     "/AGENTS.md",
     "/GEMINI.md",

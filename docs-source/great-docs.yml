@@ -34,11 +34,6 @@ include_in_header:
   - text: |
       <script async src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 
-# Great Docs demotes README headings ('#' -> '##') when generating index.qmd but
-# also corrupts '#' comment lines inside fenced code blocks. This hook repairs them.
-pre_render:
-  - scripts/fix_readme_code_comments.py
-
 # Hand-written agent skill, copied verbatim to skill.md and .well-known/ (every link in it must be absolute).
 skill:
   file: skills/jinja-partials/SKILL.md
